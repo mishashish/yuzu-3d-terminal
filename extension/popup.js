@@ -27,7 +27,11 @@ const CAM_MODES = [
 ];
 let camModeIdx = 0;
 
-const OUTFIT_MODES = ['full', 'open', 'beach'];
+const OUTFIT_MODES = [
+  { key: 'full', label: 'FIT: FULL' },
+  { key: 'open', label: 'FIT: OPEN' },
+  { key: 'beach', label: 'FIT: BEACH' },
+];
 let outfitModeIdx = 0;
 
 const POPULAR_COINS = [
@@ -120,9 +124,18 @@ function shortCA(a) {
   return a && a.length > 12 ? `${a.slice(0, 5)}...${a.slice(-4)}` : a || '';
 }
 
-// Normalize legacy number bag entry vs v2.6 { qty, entry } object
-function getBagRecord(sym) {
-  const raw = currentUserBags?.[sym];
+// Normalize legacy number/sym bag entry vs v2.6 per-coin-id { qty, entry } object
+function getBagRecord(coinOrKey, fallbackSym = '') {
+  const idKey = typeof coinOrKey === 'object' ? coinOrKey.id || `cex:${coinOrKey.sym}` : String(coinOrKey || '');
+  const symKey = typeof coinOrKey === 'object' ? coinOrKey.sym : fallbackSym || String(coinOrKey || '').replace(/^cex:/i, '');
+  let raw = currentUserBags?.[idKey];
+  // Seamless fallback to legacy symbol-keyed entry for CEX coins (or if exact idKey isn't set yet and only 1 coin has this sym)
+  if (raw == null && symKey && currentUserBags?.[symKey] != null) {
+    const sameSymCount = currentMarket.filter((m) => m.sym.toUpperCase() === symKey.toUpperCase()).length;
+    if (idKey.startsWith('cex:') || sameSymCount <= 1) {
+      raw = currentUserBags[symKey];
+    }
+  }
   if (raw == null) return { qty: 0, entry: 0 };
   if (typeof raw === 'number') return { qty: raw > 0 ? raw : 0, entry: 0 };
   if (typeof raw === 'object') {
@@ -134,13 +147,16 @@ function getBagRecord(sym) {
   return { qty: 0, entry: 0 };
 }
 
-function setBagRecord(sym, qty, entry) {
+function setBagRecord(idKey, qty, entry, legacySymToClean = '') {
   const q = Number(qty) > 0 ? Number(qty) : 0;
   const e = Number(entry) > 0 ? Number(entry) : 0;
+  if (legacySymToClean && legacySymToClean !== idKey && idKey.startsWith('cex:') && currentUserBags?.[legacySymToClean] != null) {
+    delete currentUserBags[legacySymToClean];
+  }
   if (q <= 0 && e <= 0) {
-    delete currentUserBags[sym];
+    delete currentUserBags[idKey];
   } else {
-    currentUserBags[sym] = { qty: q, entry: e };
+    currentUserBags[idKey] = { qty: q, entry: e };
   }
 }
 
@@ -164,7 +180,7 @@ function notify3D(payload) {
   if (!miniReady) return;
   try {
     yuzuFrame?.contentWindow?.postMessage(payload, '*');
-  } catch {}
+  } catch { }
 }
 
 window.addEventListener('message', (e) => {
@@ -172,6 +188,7 @@ window.addEventListener('message', (e) => {
     miniReady = true;
     stageWrap?.classList.add('ready');
     notify3D({ type: 'YUZU_CAM', cam: CAM_MODES[camModeIdx].key });
+    notify3D({ type: 'YUZU_OUTFIT', outfit: OUTFIT_MODES[outfitModeIdx].key });
     notify3D({ type: 'YUZU_POSE', pose: lastPose });
   }
 });
@@ -214,11 +231,14 @@ btnStageCam?.addEventListener('click', () => {
   chrome.storage.local.set({ yuzuMiniCam: m.key });
 });
 
-document.getElementById('btn-stage-outfit')?.addEventListener('click', () => {
+const btnStageOutfit = document.getElementById('btn-stage-outfit');
+btnStageOutfit?.addEventListener('click', () => {
   outfitModeIdx = (outfitModeIdx + 1) % OUTFIT_MODES.length;
-  const outfit = OUTFIT_MODES[outfitModeIdx];
-  notify3D({ type: 'YUZU_OUTFIT', outfit });
+  const m = OUTFIT_MODES[outfitModeIdx];
+  btnStageOutfit.textContent = m.label;
+  notify3D({ type: 'YUZU_OUTFIT', outfit: m.key });
   notify3D({ type: 'YUZU_POSE', pose: 'peace' });
+  chrome.storage.local.set({ yuzuMiniOutfit: m.key });
 });
 
 document.getElementById('btn-open-sidepanel')?.addEventListener('click', async () => {
@@ -228,7 +248,7 @@ document.getElementById('btn-open-sidepanel')?.addEventListener('click', async (
       await chrome.sidePanel.open({ windowId: win.id });
       window.close();
     }
-  } catch {}
+  } catch { }
 });
 
 function switchTab(tabName) {
@@ -316,7 +336,7 @@ btnSpeakCompact?.addEventListener('click', () => speakText(lastBrief));
 window.addEventListener('pagehide', () => {
   try {
     window.speechSynthesis?.cancel();
-  } catch {}
+  } catch { }
 });
 
 // =========================================================================
@@ -506,6 +526,7 @@ function mutateWatchlist(payload, speechMsg = '') {
     if (lastSearchQuery && cachedSearchItems.length) {
       renderSearchResults(cachedSearchItems, lastSearchQuery);
     }
+    if (currentWalletSnap) renderWalletHoldings(currentWalletSnap);
     if (speechMsg) setYuzuLine(speechMsg, 'peace');
   });
 }
@@ -550,18 +571,20 @@ function renderWalletHoldings(snap) {
         h.amount >= 1e9
           ? `${(h.amount / 1e9).toFixed(2)}B`
           : h.amount >= 1e6
-          ? `${(h.amount / 1e6).toFixed(2)}M`
-          : h.amount >= 1e3
-          ? `${(h.amount / 1e3).toFixed(1)}K`
-          : h.amount >= 1
-          ? h.amount.toFixed(2)
-          : h.amount.toPrecision(3);
+            ? `${(h.amount / 1e6).toFixed(2)}M`
+            : h.amount >= 1e3
+              ? `${(h.amount / 1e3).toFixed(1)}K`
+              : h.amount >= 1
+                ? h.amount.toFixed(2)
+                : h.amount.toPrecision(3);
       const valTxt =
         h.valueUsd >= 10000
           ? fmtCompactUsd(h.valueUsd)
           : h.valueUsd >= 1
-          ? `$${h.valueUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-          : `$${h.valueUsd.toFixed(4)}`;
+            ? `$${h.valueUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            : `$${h.valueUsd.toFixed(4)}`;
+      const dexId = h.mint ? `dex:solana:${h.mint}` : '';
+      const tracked = h.mint ? isCoinTracked({ id: dexId, kind: 'dex', sym: h.sym }) : false;
       return `<div class="w-row">
         <div>
           <b style="color:#ffffff">${esc(h.sym)}</b>
@@ -571,7 +594,7 @@ function renderWalletHoldings(snap) {
         <b style="color:#e2e8f0">${valTxt}</b>
         ${
           h.mint && h.sym !== 'USDC' && h.sym !== 'USDT'
-            ? `<button class="inline-btn" data-wtrack-idx="${idx}" style="padding:2px 5px;font-size:8px">+ TRACK</button>`
+            ? `<button class="inline-btn ${tracked ? 'active' : ''}" data-wtrack-idx="${idx}" style="padding:2px 5px;font-size:8px;${tracked ? 'color:#c8ff78;border-color:rgba(200,255,120,0.45)' : ''}">${tracked ? 'ADDED' : '+ TRACK'}</button>`
             : `<span style="width:42px"></span>`
         }
       </div>`;
@@ -583,21 +606,26 @@ function renderWalletHoldings(snap) {
       const idx = parseInt(btn.getAttribute('data-wtrack-idx') || '0', 10);
       const h = snap.holdings[idx];
       if (!h?.mint) return;
-      mutateWatchlist(
-        {
-          action: 'add',
-          coin: {
-            id: `dex:solana:${h.mint}`,
-            sym: h.sym,
-            name: h.name,
-            kind: 'dex',
-            address: h.mint,
-            chainId: 'solana',
-            pairUrl: h.pairUrl || `https://dexscreener.com/solana/${h.mint}`,
+      const dexId = `dex:solana:${h.mint}`;
+      if (isCoinTracked({ id: dexId, kind: 'dex', sym: h.sym })) {
+        mutateWatchlist({ action: 'remove', id: dexId }, `Removed ${h.sym} from Market watchlist.`);
+      } else {
+        mutateWatchlist(
+          {
+            action: 'add',
+            coin: {
+              id: dexId,
+              sym: h.sym,
+              name: h.name,
+              kind: 'dex',
+              address: h.mint,
+              chainId: 'solana',
+              pairUrl: h.pairUrl || `https://dexscreener.com/solana/${h.mint}`,
+            },
           },
-        },
-        `Tracking ${h.sym} from wallet in Market.`
-      );
+          `Tracking ${h.sym} from wallet in Market.`
+        );
+      }
     });
   });
 
@@ -623,9 +651,10 @@ function triggerWalletSync() {
       setYuzuLine(err, 'pout');
       return;
     }
+    if (walletAddrInput && res.wallet.address) walletAddrInput.value = res.wallet.address;
     renderWalletHoldings(res.wallet);
     const totFmt = res.wallet.totalUsd >= 10000 ? fmtCompactUsd(res.wallet.totalUsd) : `$${res.wallet.totalUsd.toFixed(2)}`;
-    setYuzuLine(`Synced wallet ${shortCA(addr)}: ${totFmt} across ${res.wallet.holdings.length} assets.`, 'dance');
+    setYuzuLine(`Synced wallet ${shortCA(res.wallet.address)}: ${totFmt} across ${res.wallet.holdings.length} assets.`, 'dance');
   });
 }
 
@@ -761,16 +790,15 @@ function renderWatchlistRows() {
       const span = (m.high24h || 0) - (m.low24h || 0);
       const posPct = span > 0 ? Math.min(95, Math.max(5, ((m.price - m.low24h) / span) * 100)) : 50;
 
-      const { qty: bagQty, entry: bagEntry } = getBagRecord(m.sym);
+      const { qty: bagQty, entry: bagEntry } = getBagRecord(m);
       const posInfo = formatPositionReadout(bagQty, bagEntry, m.price);
-      const subText =
-        bagQty > 0
-          ? posInfo.rowText
-          : m.liqUsd > 0
-            ? `Liq ${fmtCompactUsd(m.liqUsd)}`
-            : m.volUsd > 0
-              ? `Vol ${fmtCompactUsd(m.volUsd)}`
-              : m.name || 'Spot';
+      const defaultSub =
+        m.liqUsd > 0
+          ? `Liq ${fmtCompactUsd(m.liqUsd)}`
+          : m.volUsd > 0
+            ? `Vol ${fmtCompactUsd(m.volUsd)}`
+            : m.name || 'Spot';
+      const subText = bagQty > 0 ? posInfo.rowText : defaultSub;
 
       return `<div class="coin-item-wrap ${isOpen ? 'open' : ''}" data-coin-id="${esc(id)}">
         <div class="row" data-toggle-row="${esc(id)}">
@@ -781,7 +809,7 @@ function renderWatchlistRows() {
               ${isBadge ? '<span class="mini-tag icon">ICON</span>' : ''}
               ${m.kind === 'dex' ? '<span class="mini-tag dex">DEX</span>' : ''}
             </div>
-            <span class="vol-sub ${posInfo.subCls}">${esc(subText)}</span>
+            <span class="vol-sub ${posInfo.subCls}" data-default-sub="${esc(defaultSub)}">${esc(subText)}</span>
           </div>
           <div class="range-track" title="24h Low ${fmtPrice(m.low24h)} — High ${fmtPrice(m.high24h)}">
             <span class="range-thumb" style="left:${posPct.toFixed(0)}%"></span>
@@ -801,7 +829,7 @@ function renderWatchlistRows() {
                 min="0"
                 placeholder="0.00"
                 value="${bagQty > 0 ? bagQty : ''}"
-                data-inline-bag="${esc(m.sym)}"
+                data-inline-bag="${esc(id)}"
                 class="field"
               />
             </div>
@@ -813,11 +841,11 @@ function renderWatchlistRows() {
                 min="0"
                 placeholder="${m.price >= 1 ? m.price.toFixed(2) : m.price.toPrecision(3)}"
                 value="${bagEntry > 0 ? bagEntry : ''}"
-                data-inline-entry="${esc(m.sym)}"
+                data-inline-entry="${esc(id)}"
                 class="field"
               />
             </div>
-            <div class="drawer-pnl-readout" data-inline-bag-val="${esc(m.sym)}" style="color:${posInfo.color || '#cbd5e1'}">
+            <div class="drawer-pnl-readout" data-inline-bag-val="${esc(id)}" style="color:${posInfo.color || '#cbd5e1'}">
               ${esc(posInfo.text)}
             </div>
           </div>
@@ -853,21 +881,30 @@ function renderWatchlistRows() {
     });
   });
 
-  // Live Qty + Avg Entry $ personal PnL updater
-  const bindPosInputs = (sym) => {
-    const qInp = list.querySelector(`input[data-inline-bag="${CSS.escape(sym)}"]`);
-    const eInp = list.querySelector(`input[data-inline-entry="${CSS.escape(sym)}"]`);
-    const valEl = list.querySelector(`[data-inline-bag-val="${CSS.escape(sym)}"]`);
+  // Live Qty + Avg Entry $ personal PnL updater (scoped per coin-id so duplicate tickers stay independent)
+  const bindPosInputs = (coin) => {
+    const id = coin.id || `cex:${coin.sym}`;
+    const wrapEl = list.querySelector(`.coin-item-wrap[data-coin-id="${CSS.escape(id)}"]`);
+    if (!wrapEl) return;
+    const qInp = wrapEl.querySelector('input[data-inline-bag]');
+    const eInp = wrapEl.querySelector('input[data-inline-entry]');
+    const valEl = wrapEl.querySelector('[data-inline-bag-val]');
+    const subEl = wrapEl.querySelector('.vol-sub');
     const onInput = async () => {
-      const q = parseFloat(qInp?.value || '0') || 0;
-      const e = parseFloat(eInp?.value || '0') || 0;
-      setBagRecord(sym, q, e);
+      const q = Math.max(0, parseFloat(qInp?.value || '0') || 0);
+      const e = Math.max(0, parseFloat(eInp?.value || '0') || 0);
+      setBagRecord(id, q, e, coin.sym);
       await chrome.storage.local.set({ userBags: currentUserBags });
-      const coin = currentMarket.find((x) => x.sym === sym);
-      if (valEl && coin) {
-        const info = formatPositionReadout(q, e, coin.price);
+      const liveCoin = currentMarket.find((x) => (x.id || `cex:${x.sym}`) === id) || coin;
+      const info = formatPositionReadout(q, e, liveCoin.price);
+      if (valEl) {
         valEl.textContent = info.text;
         valEl.style.color = info.color || '#cbd5e1';
+      }
+      if (subEl) {
+        const defSub = subEl.getAttribute('data-default-sub') || 'Spot';
+        subEl.textContent = q > 0 ? info.rowText : defSub;
+        subEl.className = `vol-sub ${q > 0 ? info.subCls : ''}`.trim();
       }
       renderPortfolioValue();
       initPortfolioEditor();
@@ -878,7 +915,7 @@ function renderWatchlistRows() {
     eInp?.addEventListener('input', onInput);
   };
 
-  for (const m of rows) bindPosInputs(m.sym);
+  for (const m of rows) bindPosInputs(m);
 
   list.querySelectorAll('button[data-top-coin]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -997,25 +1034,29 @@ async function initPortfolioEditor() {
   const grid = document.getElementById('bag-inputs-grid');
   if (!grid) return;
 
-  const coins = currentMarket.length ? currentMarket.map((m) => m.sym) : ['SOL', 'BTC', 'ETH', 'SUI', 'JUP', 'WIF'];
-  const uniqueSyms = [...new Set(coins)].slice(0, 12);
+  const items = currentMarket.length
+    ? currentMarket.slice(0, 12)
+    : ['SOL', 'BTC', 'ETH', 'SUI', 'JUP', 'WIF'].map((sym) => ({ id: `cex:${sym}`, sym, kind: 'cex' }));
 
-  grid.innerHTML = uniqueSyms
-    .map((sym) => {
-      const { qty } = getBagRecord(sym);
+  grid.innerHTML = items
+    .map((m) => {
+      const id = m.id || `cex:${m.sym}`;
+      const { qty } = getBagRecord(m);
+      const lbl = m.kind === 'dex' ? `${m.sym}*` : m.sym;
       return `<div class="calc-field">
-        <label>${esc(sym)}</label>
-        <input type="number" step="any" min="0" placeholder="0" data-bag-sym="${esc(sym)}" value="${qty > 0 ? qty : ''}" class="field" />
+        <label>${esc(lbl)}</label>
+        <input type="number" step="any" min="0" placeholder="0" data-bag-id="${esc(id)}" data-bag-sym="${esc(m.sym)}" value="${qty > 0 ? qty : ''}" class="field" />
       </div>`;
     })
     .join('');
 
-  grid.querySelectorAll('input[data-bag-sym]').forEach((inp) => {
+  grid.querySelectorAll('input[data-bag-id]').forEach((inp) => {
     inp.addEventListener('input', async () => {
-      const s = inp.getAttribute('data-bag-sym');
-      const v = parseFloat(inp.value || '0') || 0;
-      const prev = getBagRecord(s);
-      setBagRecord(s, v, prev.entry);
+      const id = inp.getAttribute('data-bag-id');
+      const sym = inp.getAttribute('data-bag-sym') || '';
+      const v = Math.max(0, parseFloat(inp.value || '0') || 0);
+      const prev = getBagRecord(id, sym);
+      setBagRecord(id, v, prev.entry, sym);
       await chrome.storage.local.set({ userBags: currentUserBags });
       renderPortfolioValue();
       renderWatchlistRows();
@@ -1035,11 +1076,9 @@ async function renderPortfolioValue() {
   let costBasisTotal = 0;
   let costBasisCurrent = 0;
 
-  for (const sym of Object.keys(userBags)) {
-    const { qty, entry } = getBagRecord(sym);
+  for (const c of currentMarket) {
+    const { qty, entry } = getBagRecord(c);
     if (!(qty > 0)) continue;
-    const c = currentMarket.find((m) => m.sym.toUpperCase() === sym.toUpperCase());
-    if (!c) continue;
     const val = qty * c.price;
     const prev24 = val / (1 + (c.pct || 0) / 100);
     manualNow += val;
@@ -1051,9 +1090,12 @@ async function renderPortfolioValue() {
   }
 
   const walletUsd = Number(currentWalletSnap?.totalUsd || 0);
-  const grandTotal = manualNow > 0 ? manualNow : walletUsd;
+  const grandTotal = manualNow + walletUsd;
 
-  totalEl.textContent = `$${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  totalEl.textContent =
+    grandTotal >= 1e6
+      ? fmtCompactUsd(grandTotal)
+      : `$${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   if (costBasisTotal > 0) {
     const diff = costBasisCurrent - costBasisTotal;
@@ -1061,13 +1103,15 @@ async function renderPortfolioValue() {
     const sign = diff >= 0 ? '+' : '-';
     const absD = Math.abs(diff);
     const dStr = absD >= 1000 ? fmtCompactUsd(absD) : `$${absD.toFixed(2)}`;
-    pnlEl.textContent = `PnL ${sign}${dStr} (${diff >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+    const wSuffix = walletUsd > 0 ? ' + Wallet' : '';
+    pnlEl.textContent = `PnL ${sign}${dStr} (${diff >= 0 ? '+' : ''}${pct.toFixed(1)}%)${wSuffix}`;
     pnlEl.style.color = diff >= 0 ? '#c8ff78' : '#f87171';
   } else if (manualNow > 0) {
     const diff = manualNow - manualPrev24;
     const pct = manualPrev24 > 0 ? (diff / manualPrev24) * 100 : 0;
     const sign = diff >= 0 ? '+' : '-';
-    pnlEl.textContent = `24h: ${sign}$${Math.abs(diff).toFixed(2)} (${diff >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+    const wSuffix = walletUsd > 0 ? ' + Wallet' : '';
+    pnlEl.textContent = `24h: ${sign}$${Math.abs(diff).toFixed(2)} (${diff >= 0 ? '+' : ''}${pct.toFixed(1)}%)${wSuffix}`;
     pnlEl.style.color = diff >= 0 ? '#c8ff78' : '#f87171';
   } else if (walletUsd > 0) {
     pnlEl.textContent = `Synced SOL Wallet (${currentWalletSnap.holdings.length} assets)`;
@@ -1196,16 +1240,16 @@ async function renderScanCard(token) {
     hInfo.insidersCount > 0
       ? `${hInfo.insidersCount} Insiders`
       : hInfo.top1Pct != null
-      ? `#1 Holds ${hInfo.top1Pct}%`
-      : 'Excl. LP';
+        ? `#1 Holds ${hInfo.top1Pct}%`
+        : 'Excl. LP';
 
   const risks = token.safety?.risks || [];
   const lpTxt =
     token.safety?.lpLockedPct != null
       ? `LP Locked: ${token.safety.lpLockedPct}%`
       : token.safety?.auditedByRugCheck
-      ? 'RugCheck Audited'
-      : `${token.chainId.toUpperCase()} Pool`;
+        ? 'RugCheck Audited'
+        : `${token.chainId.toUpperCase()} Pool`;
   const volRatioTxt = token.volToMcPct != null ? ` · Vol/MCap ${token.volToMcPct}%` : '';
   const riskTxt = risks.length
     ? `Flags: ${risks.map((r) => esc(r.name)).join(' · ')}`
@@ -1433,7 +1477,7 @@ function probeActiveTabContext() {
         }
       });
     });
-  } catch {}
+  } catch { }
 }
 
 // =========================================================================
@@ -1642,16 +1686,26 @@ function recalcPnL() {
   const outTarget = document.getElementById('pnl-result');
   const outRisk = document.getElementById('pnl-risk');
   const rrBadge = document.getElementById('rr-badge');
-  if (entry <= 0 || size <= 0) return;
 
-  const targetRoi = ((target - entry) / entry) * 100;
+  if (entry <= 0 || size <= 0 || target <= 0) {
+    if (outTarget) outTarget.textContent = 'TARGET: —';
+    if (outRisk) outRisk.textContent = 'STOP: —';
+    if (rrBadge) rrBadge.textContent = 'R:R —';
+    return;
+  }
+
+  // Auto-detect LONG vs SHORT setup (if Target < Entry, trader is sizing a SHORT)
+  const isShort = target < entry;
+  const dirMul = isShort ? -1 : 1;
+
+  const targetRoi = (((target - entry) * dirMul) / entry) * 100;
   const targetUsd = size * (targetRoi / 100);
   const tSign = targetRoi >= 0 ? '+' : '-';
   if (outTarget) {
     outTarget.textContent = `TARGET: ${tSign}${Math.abs(targetRoi).toFixed(1)}% (${tSign}$${Math.abs(targetUsd).toFixed(2)})`;
   }
 
-  const stopRoi = stop > 0 ? ((stop - entry) / entry) * 100 : 0;
+  const stopRoi = stop > 0 ? (((stop - entry) * dirMul) / entry) * 100 : 0;
   const stopUsd = size * (stopRoi / 100);
   const sSign = stopRoi >= 0 ? '+' : '-';
   if (outRisk) {
@@ -1661,8 +1715,9 @@ function recalcPnL() {
 
   const rewardAbs = Math.abs(target - entry);
   const riskAbs = stop > 0 ? Math.abs(entry - stop) : 0;
+  const sideLbl = isShort ? 'SHORT · ' : 'LONG · ';
   if (rrBadge) {
-    rrBadge.textContent = riskAbs > 0 ? `R:R 1 : ${(rewardAbs / riskAbs).toFixed(2)}` : 'R:R —';
+    rrBadge.textContent = riskAbs > 0 ? `${sideLbl}R:R 1 : ${(rewardAbs / riskAbs).toFixed(2)}` : `${sideLbl}R:R —`;
   }
 }
 ['pnl-size', 'pnl-entry', 'pnl-target', 'pnl-stop'].forEach((id) => {
@@ -1671,13 +1726,14 @@ function recalcPnL() {
 recalcPnL();
 
 const alphaNotesEl = document.getElementById('alpha-notes');
-let notesTimer = null;
-alphaNotesEl?.addEventListener('input', () => {
-  clearTimeout(notesTimer);
-  notesTimer = setTimeout(() => {
+const persistNotesNow = () => {
+  if (alphaNotesEl) {
     chrome.storage.local.set({ alphaNotes: alphaNotesEl.value });
-  }, 200);
-});
+  }
+};
+alphaNotesEl?.addEventListener('input', persistNotesNow);
+alphaNotesEl?.addEventListener('change', persistNotesNow);
+window.addEventListener('pagehide', persistNotesNow);
 document.getElementById('btn-copy-notes')?.addEventListener('click', (e) => {
   if (alphaNotesEl?.value) {
     navigator.clipboard?.writeText(alphaNotesEl.value);
@@ -1705,6 +1761,9 @@ async function consumePendingAction(action) {
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.pendingAction?.newValue) {
     consumePendingAction(changes.pendingAction.newValue);
+  }
+  if (changes.priceAlerts) {
+    renderPriceAlerts();
   }
 });
 
@@ -1734,7 +1793,7 @@ function requestRefresh() {
       } else {
         setYuzuLine('Market feed unreachable. Click REFRESH to retry.');
       }
-    } catch {}
+    } catch { }
   };
 
   const watchdog = setTimeout(() => finish(null), 5000);
@@ -1767,6 +1826,7 @@ chrome.storage.local
     'lastScan',
     'yuzuStageSizeV2',
     'yuzuMiniCam',
+    'yuzuMiniOutfit',
     'alphaNotes',
     'pendingAction',
   ])
@@ -1793,6 +1853,16 @@ chrome.storage.local
         camModeIdx = idx;
         if (btnStageCam) btnStageCam.textContent = CAM_MODES[idx].label;
       }
+    }
+
+    if (st.yuzuMiniOutfit) {
+      const oIdx = OUTFIT_MODES.findIndex((o) => o.key === st.yuzuMiniOutfit);
+      if (oIdx >= 0) {
+        outfitModeIdx = oIdx;
+        if (btnStageOutfit) btnStageOutfit.textContent = OUTFIT_MODES[oIdx].label;
+      }
+    } else if (btnStageOutfit) {
+      btnStageOutfit.textContent = OUTFIT_MODES[0].label;
     }
 
     applyStageVisibility(st.yuzuStageSizeV2 !== 'compact');

@@ -123,7 +123,7 @@ function updateBadge(market, focusState, badgeSym = 'SOL') {
     const sign = target.pct >= 0 ? '+' : '';
     chrome.action.setBadgeText({ text: `${sign}${target.pct.toFixed(0)}%` });
     chrome.action.setBadgeBackgroundColor({ color: target.pct >= 0 ? '#15803d' : '#be123c' });
-  } catch {}
+  } catch { }
 }
 
 function enrichMarketRow(baseMeta, quote) {
@@ -273,18 +273,45 @@ async function fetchDexQuotes(dexItems) {
   return resolved;
 }
 
+// Extract clean Solana base58 or EVM 0x address when user pastes a DEX / Explorer / Swap URL
+function extractOnchainTarget(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return { cleaned: '', isSolanaCA: false, isEvmCA: false };
+
+  const evmMatch = s.match(/0x[a-fA-F0-9]{40}/);
+  if (evmMatch) {
+    return { cleaned: evmMatch[0], isSolanaCA: false, isEvmCA: true };
+  }
+
+  if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)) {
+    return { cleaned: s, isSolanaCA: true, isEvmCA: false };
+  }
+
+  // If user pasted a URL (DexScreener, pump.fun, Jupiter, Solscan, Birdeye, GMGN, Photon, etc.)
+  if (/https?:\/\/|[/.?=]/i.test(s)) {
+    const candidates = s.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/g) || [];
+    const valid = candidates.filter((c) => /[0-9]/.test(c) && /[A-Z]/.test(c) && /[a-z]/.test(c));
+    if (valid.length) {
+      // In swap URLs like jup.ag/swap/So111...-TOKEN, prefer the non-WSOL mint if another mint is present
+      const nonWsol = valid.find((c) => c !== 'So11111111111111111111111111111111111111112');
+      const picked = nonWsol || valid[0];
+      return { cleaned: picked, isSolanaCA: true, isEvmCA: false };
+    }
+  }
+
+  return { cleaned: s, isSolanaCA: false, isEvmCA: false };
+}
+
 // =========================================================================
 // UNIVERSAL CRYPTO SEARCH (CEX SPOT + COINGECKO + ON-CHAIN DEX)
 // =========================================================================
 async function searchCrypto(rawQuery) {
-  const q = String(rawQuery || '').trim();
+  const { cleaned: q, isSolanaCA, isEvmCA } = extractOnchainTarget(rawQuery);
   if (!q) return { ok: true, results: [] };
 
   const cleanQ = q.replace(/^\$/, '');
   const upperQ = cleanQ.toUpperCase();
   const lowerQ = cleanQ.toLowerCase();
-  const isSolanaCA = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q);
-  const isEvmCA = /^0x[a-fA-F0-9]{40}$/.test(q);
 
   if (isSolanaCA || isEvmCA) {
     const dexJson = await fetchJson(`https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(q)}`, 5000);
@@ -504,9 +531,9 @@ async function getQuickCaMeta(rawCa) {
 // READ-ONLY SOLANA WALLET & WHALE TRACKER (ZERO CONNECT RISK)
 // =========================================================================
 async function fetchReadOnlyWallet(rawAddr) {
-  const address = String(rawAddr || '').trim();
-  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
-    return { ok: false, error: 'Enter a valid base58 Solana wallet address.' };
+  const { cleaned: address, isSolanaCA } = extractOnchainTarget(rawAddr);
+  if (!isSolanaCA || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address)) {
+    return { ok: false, error: 'Enter a valid base58 Solana wallet address or Solscan link.' };
   }
 
   // 1. Fetch SOL + SPL accounts via Yuzu Vercel RPC proxy, with direct publicnode getBalance fallback
@@ -713,7 +740,7 @@ async function maybeNotifyMoversAndTargets(market) {
       message: `${bigMover.sym} moved ${sign}${bigMover.pct.toFixed(1)}% over 24h.`,
     });
     await chrome.storage.local.set({ lastAlertAt: Date.now() });
-  } catch {}
+  } catch { }
 }
 
 function ensureAlarm() {
@@ -721,7 +748,7 @@ function ensureAlarm() {
     chrome.alarms.get('yuzuMarketPoll', (existing) => {
       if (!existing) chrome.alarms.create('yuzuMarketPoll', { periodInMinutes: 1 });
     });
-  } catch {}
+  } catch { }
 }
 
 async function _doRefreshMarket() {
@@ -766,7 +793,7 @@ async function _doRefreshMarket() {
   const updatedAt = Date.now();
   await chrome.storage.local.set({ market, source, updatedAt });
   updateBadge(market, st.focusState, badgeSym);
-  maybeNotifyMoversAndTargets(market);
+  await maybeNotifyMoversAndTargets(market);
   return { market, source, updatedAt, fearGreed, solNetwork, badgeSym };
 }
 
@@ -842,11 +869,8 @@ async function mutateWatchlist(msg) {
 // DEEP ON-CHAIN TOKEN SCANNER (DEX PAID + MINT/FREEZE + TOP 10 HOLDERS %)
 // =========================================================================
 async function scanToken(rawQuery) {
-  const q = String(rawQuery || '').trim();
-  if (!q) return { ok: false, error: 'Enter a contract address or ticker symbol.' };
-
-  const isSolanaCA = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q);
-  const isEvmCA = /^0x[a-fA-F0-9]{40}$/.test(q);
+  const { cleaned: q, isSolanaCA, isEvmCA } = extractOnchainTarget(rawQuery);
+  if (!q) return { ok: false, error: 'Enter a contract address, DEX link, or ticker symbol.' };
 
   const dexUrl =
     isSolanaCA || isEvmCA
@@ -1050,7 +1074,7 @@ async function scanToken(rawQuery) {
       ...recentScans.filter((s) => s.address !== token.address),
     ].slice(0, 6);
     await chrome.storage.local.set({ recentScans: dedup, lastScan: token });
-  } catch {}
+  } catch { }
 
   return { ok: true, token };
 }
@@ -1177,7 +1201,7 @@ function setupContextMenus() {
         contexts: ['selection'],
       });
     });
-  } catch {}
+  } catch { }
 }
 
 chrome.contextMenus?.onClicked?.addListener(async (info, tab) => {
@@ -1192,7 +1216,7 @@ chrome.contextMenus?.onClicked?.addListener(async (info, tab) => {
       await chrome.sidePanel.open({ windowId: tab.windowId });
       return;
     }
-  } catch {}
+  } catch { }
   const res = await scanToken(sel.slice(0, 80));
   if (res.ok && res.token) {
     chrome.notifications.create(`yuzu-ctx-scan-${Date.now()}`, {
@@ -1256,14 +1280,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   if (msg?.type === 'OPEN_SCAN_SIDEPANEL' && msg.ca) {
-    chrome.storage.local.set({ pendingAction: { type: 'scan', query: msg.ca, ts: Date.now() } }).then(async () => {
-      try {
-        if (sender?.tab?.windowId && chrome.sidePanel?.open) {
-          await chrome.sidePanel.open({ windowId: sender.tab.windowId });
-        }
-      } catch {}
-      sendResponse({ ok: true });
-    });
+    // Call sidePanel.open synchronously first to preserve Chrome's transient user gesture!
+    try {
+      if (sender?.tab?.windowId && chrome.sidePanel?.open) {
+        chrome.sidePanel.open({ windowId: sender.tab.windowId }).catch(() => {});
+      }
+    } catch {}
+    chrome.storage.local
+      .set({ pendingAction: { type: 'scan', query: msg.ca, ts: Date.now() } })
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
     return true;
   }
   if (msg?.type === 'TRACK_WALLET') {

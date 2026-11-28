@@ -9,15 +9,15 @@
   // =========================================================================
   const PROTECTED_BRANDS = [
     { brand: 'Phantom Wallet', official: 'phantom.app', aliases: ['phantom.com'], keywords: ['phantom'] },
-    { brand: 'Jupiter Exchange', official: 'jup.ag', aliases: ['station.jup.ag', 'jup.eco'], keywords: ['jupiter', 'jup-ag', 'jupag'] },
+    { brand: 'Jupiter Exchange', official: 'jup.ag', aliases: ['station.jup.ag', 'jup.eco'], keywords: ['jupiter', 'jup-ag', 'jupag', 'jup-', '-jup'] },
     { brand: 'Raydium DEX', official: 'raydium.io', aliases: [], keywords: ['raydium'] },
-    { brand: 'pump.fun', official: 'pump.fun', aliases: [], keywords: ['pumpfun', 'pump-fun'] },
-    { brand: 'DexScreener', official: 'dexscreener.com', aliases: [], keywords: ['dexscreener'] },
+    { brand: 'pump.fun', official: 'pump.fun', aliases: [], keywords: ['pumpfun', 'pump-fun', 'pump-'] },
+    { brand: 'DexScreener', official: 'dexscreener.com', aliases: [], keywords: ['dexscreener', 'dexscreen'] },
     { brand: 'Solflare Wallet', official: 'solflare.com', aliases: [], keywords: ['solflare'] },
     { brand: 'Backpack', official: 'backpack.app', aliases: ['backpack.exchange'], keywords: ['backpack'] },
     { brand: 'Meteora', official: 'meteora.ag', aliases: [], keywords: ['meteora'] },
-    { brand: 'Magic Eden', official: 'magiceden.io', aliases: ['magiceden.us'], keywords: ['magiceden'] },
-    { brand: 'Orca DEX', official: 'orca.so', aliases: [], keywords: ['orca-dex'] },
+    { brand: 'Magic Eden', official: 'magiceden.io', aliases: ['magiceden.us', 'magiceden.org'], keywords: ['magiceden', 'magic-eden'] },
+    { brand: 'Orca DEX', official: 'orca.so', aliases: [], keywords: ['orca-dex', 'orcadex'] },
     { brand: 'MetaMask', official: 'metamask.io', aliases: [], keywords: ['metamask'] },
     { brand: 'Uniswap', official: 'uniswap.org', aliases: [], keywords: ['uniswap'] },
   ];
@@ -330,18 +330,37 @@
       if (el.children.length > 8 && !el.matches?.('[data-testid="tweetText"]')) continue;
 
       const txt = el.textContent || '';
-      if (txt.length < 32 || txt.length > 1200) continue;
-      const matches = txt.match(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g);
-      if (!matches) continue;
+      if (txt.length < 12 || txt.length > 1600) continue;
 
-      const validCa = matches.find(isLikelySolanaCA);
-      if (!validCa) continue;
+      const foundCAs = new Set();
+      const textMatches = txt.match(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g) || [];
+      for (const m of textMatches) {
+        if (isLikelySolanaCA(m) && m !== 'So11111111111111111111111111111111111111112') {
+          foundCAs.add(m);
+        }
+      }
 
+      // Also extract full CAs from truncated DEX / pump.fun / Jupiter / Solscan <a href> links inside the post!
+      const innerLinks = el.querySelectorAll ? el.querySelectorAll('a[href]') : [];
+      for (let k = 0; k < Math.min(innerLinks.length, 10); k++) {
+        const href = innerLinks[k].getAttribute('href') || '';
+        const hrefCAs = href.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/g) || [];
+        for (const hc of hrefCAs) {
+          if (isLikelySolanaCA(hc) && hc !== 'So11111111111111111111111111111111111111112') {
+            foundCAs.add(hc);
+          }
+        }
+      }
+
+      if (!foundCAs.size) continue;
       el.dataset.yuzuCaScanned = '1';
-      if (el.querySelector(`.yuzu-inline-ca-badge[data-yuzu-ca="${validCa}"]`)) continue;
 
-      injectedBadgeCount++;
-      el.appendChild(createInlineCaBadge(validCa));
+      for (const validCa of [...foundCAs].slice(0, 4)) {
+        if (injectedBadgeCount >= 18) break;
+        if (el.querySelector(`.yuzu-inline-ca-badge[data-yuzu-ca="${validCa}"]`)) continue;
+        injectedBadgeCount++;
+        el.appendChild(createInlineCaBadge(validCa));
+      }
     }
   }
 
