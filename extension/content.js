@@ -141,7 +141,7 @@
           () => void chrome.runtime.lastError
         );
       }
-    } catch {}
+    } catch { }
   }, 15000);
 
   // =========================================================================
@@ -200,6 +200,8 @@
         const selection = (window.getSelection?.()?.toString() || '').trim().slice(0, 1400);
         const { detectedCAs, detectedTickers, rawText } = extractPageSignals();
         const cleanSnippet = rawText.replace(/\s+/g, ' ').trim().slice(0, 2000);
+        const solAcctMatch = location.href.match(/\/(?:account|address|profile)\/([1-9A-HJ-NP-Za-km-z]{32,44})/);
+        const webWallet = document.documentElement?.dataset?.yuzuWallet || (solAcctMatch ? solAcctMatch[1] : '');
         sendResponse({
           ok: true,
           title: document.title || location.hostname,
@@ -209,6 +211,7 @@
           snippet: cleanSnippet,
           detectedCAs,
           detectedTickers,
+          detectedWallet: webWallet || '',
         });
       } catch {
         sendResponse({ ok: false });
@@ -217,7 +220,20 @@
     }
   });
 
-  if (isYuzuTerminal) return;
+  if (isYuzuTerminal) {
+    window.addEventListener('message', (ev) => {
+      if (ev.source !== window) return;
+      const addr = ev.data?.type === 'YUZU_EXT_WALLET_SYNC' ? String(ev.data.address || '').trim() : '';
+      if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr)) {
+        chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: addr }, () => { });
+      }
+    });
+    const initAddr = document.documentElement?.dataset?.yuzuWallet || '';
+    if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(initAddr)) {
+      chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: initAddr }, () => { });
+    }
+    return;
+  }
 
   function fmtPrice(p) {
     const n = Number(p) || 0;
@@ -277,8 +293,8 @@
       const paidTag = m.dexPaid
         ? `<span style="color:#c8ff78;background:rgba(200,255,120,0.14);padding:0 4px;border-radius:3px;font-size:9px;font-weight:700">PAID</span>`
         : m.cto
-        ? `<span style="color:#9be8ff;background:rgba(155,232,255,0.14);padding:0 4px;border-radius:3px;font-size:9px;font-weight:700">CTO</span>`
-        : `<span style="color:#94a3b8;font-size:9px">UNPAID</span>`;
+          ? `<span style="color:#9be8ff;background:rgba(155,232,255,0.14);padding:0 4px;border-radius:3px;font-size:9px;font-weight:700">CTO</span>`
+          : `<span style="color:#94a3b8;font-size:9px">UNPAID</span>`;
 
       pill.innerHTML = `
         <b style="color:#ffffff">$${m.sym}</b>
@@ -422,8 +438,8 @@
     const rightChunk = focusActive
       ? `<span style="color:#9be8ff;font-weight:600">FOCUS ${fmtCountdown(latestFocus.endsAt)}</span>`
       : best && best.sym !== primary.sym
-      ? `<span style="color:#94a3b8">${best.sym} ${best.pct >= 0 ? '+' : ''}${best.pct.toFixed(1)}%</span>`
-      : `<span style="color:#94a3b8">${latestMarket.length} TRACKED</span>`;
+        ? `<span style="color:#94a3b8">${best.sym} ${best.pct >= 0 ? '+' : ''}${best.pct.toFixed(1)}%</span>`
+        : `<span style="color:#94a3b8">${latestMarket.length} TRACKED</span>`;
 
     pill.innerHTML =
       `<span style="width:6px;height:6px;border-radius:50%;background:${col};box-shadow:0 0 6px ${col};flex:none"></span>` +
@@ -677,5 +693,5 @@
       }
       renderWidget();
     });
-  } catch {}
+  } catch { }
 })();

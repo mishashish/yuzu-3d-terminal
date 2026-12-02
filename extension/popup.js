@@ -15,6 +15,8 @@ let currentWalletSnap = null;
 let currentScanToken = null;
 let expandedCoinId = null;
 let marketSort = { key: 'default', dir: 'desc' };
+let watchlistFilter = 'all';
+let cachedTrendingItems = [];
 let selectedFocusMin = 25;
 let selectedFocusMode = 'focus';
 let stageVisible = true;
@@ -51,6 +53,14 @@ const POPULAR_COINS = [
   { sym: 'PEPE', name: 'Pepe', binance: 'PEPEUSDT', okx: 'PEPE-USDT', cg: 'pepe' },
   { sym: 'PENGU', name: 'Pudgy Penguins', binance: 'PENGUUSDT', okx: 'PENGU-USDT', cg: 'pudgy-penguins' },
   { sym: 'TRUMP', name: 'OFFICIAL TRUMP', binance: 'TRUMPUSDT', okx: 'TRUMP-USDT', cg: 'official-trump' },
+  { sym: 'POPCAT', name: 'Popcat', binance: null, okx: 'POPCAT-USDT', cg: 'popcat' },
+  { sym: 'FARTCOIN', name: 'Fartcoin', binance: null, okx: 'FARTCOIN-USDT', cg: 'fartcoin' },
+  { sym: 'MEW', name: 'cat in a dogs world', binance: null, okx: 'MEW-USDT', cg: 'cat-in-a-dogs-world' },
+  { sym: 'TAO', name: 'Bittensor', binance: 'TAOUSDT', okx: 'TAO-USDT', cg: 'bittensor' },
+  { sym: 'ONDO', name: 'Ondo', binance: 'ONDOUSDT', okx: 'ONDO-USDT', cg: 'ondo-finance' },
+  { sym: 'VIRTUAL', name: 'Virtuals Protocol', binance: 'VIRTUALUSDT', okx: 'VIRTUAL-USDT', cg: 'virtual-protocol' },
+  { sym: 'ENA', name: 'Ethena', binance: 'ENAUSDT', okx: 'ENA-USDT', cg: 'ethena' },
+  { sym: 'PENDLE', name: 'Pendle', binance: 'PENDLEUSDT', okx: 'PENDLE-USDT', cg: 'pendle' },
   { sym: 'RENDER', name: 'Render', binance: 'RENDERUSDT', okx: 'RENDER-USDT', cg: 'render-token' },
 ];
 
@@ -256,7 +266,10 @@ function switchTab(tabName) {
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabName}`));
   if (tabName === 'focus') renderFocusAndWebStats();
   if (tabName === 'scan') probeActiveTabContext();
+  if (tabName === 'wallet') renderSavedWallets();
 }
+
+document.getElementById('hdr-wallet-btn')?.addEventListener('click', () => switchTab('wallet'));
 
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
@@ -269,9 +282,9 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     switchTab('pulse');
     document.getElementById('market-search-input')?.focus();
-  } else if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+  } else if (e.altKey && ['1', '2', '3', '4', '5'].includes(e.key)) {
     e.preventDefault();
-    const map = { '1': 'pulse', '2': 'scan', '3': 'focus', '4': 'tools' };
+    const map = { '1': 'pulse', '2': 'wallet', '3': 'scan', '4': 'focus', '5': 'tools' };
     switchTab(map[e.key]);
   }
 });
@@ -333,6 +346,58 @@ function speakText(text) {
 
 btnSpeak?.addEventListener('click', () => speakText(lastBrief));
 btnSpeakCompact?.addEventListener('click', () => speakText(lastBrief));
+
+function triggerPortfolioRoast() {
+  const walletUsd = Number(currentWalletSnap?.totalUsd || 0);
+  let manualUsd = 0;
+  let costTotal = 0;
+  for (const c of currentMarket) {
+    const { qty, entry } = getBagRecord(c);
+    if (qty > 0) {
+      manualUsd += qty * c.price;
+      if (entry > 0) costTotal += qty * entry;
+    }
+  }
+  const total = walletUsd + manualUsd;
+  const sorted = [...currentMarket].sort((a, b) => b.pct - a.pct);
+  const top = sorted[0];
+  const bot = sorted[sorted.length - 1];
+
+  let line = '';
+  let pose = 'peace';
+  if (total <= 0) {
+    line = `Zero dollars tracked? Click DEMO PORTFOLIO or connect your Solana wallet before asking me to rate your bags!`;
+    pose = 'pout';
+  } else if (currentWalletSnap?.isDemo) {
+    const totStr = fmtCompactUsd(total);
+    line = `Demo Degen mode at ${totStr}! ${top ? top.sym + ' is leading at ' + (top.pct >= 0 ? '+' : '') + top.pct.toFixed(1) + '%.' : ''} Ready to test your sizing before aping real SOL.`;
+    pose = 'dance';
+  } else if (costTotal > 0) {
+    const pnlPct = ((manualUsd - costTotal) / costTotal) * 100;
+    if (pnlPct >= 2) {
+      line = `Look at you, up +${pnlPct.toFixed(1)}% on your positions (${fmtCompactUsd(total)} total)! Don't forget to take profits.`;
+      pose = 'dance';
+    } else if (pnlPct <= -3) {
+      line = `Down ${pnlPct.toFixed(1)}% on your entry... Stop chasing green candles and check Scanner before aping!`;
+      pose = 'pout';
+    } else {
+      line = `Portfolio sitting at ${fmtCompactUsd(total)} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%). Patience pays on Solana.`;
+      pose = 'peace';
+    }
+  } else if (total >= 100000) {
+    line = `Whale alert! ${fmtCompactUsd(total)} across ${currentWalletSnap?.holdings?.length || 1} Solana assets. Tracking every on-chain move live.`;
+    pose = 'dance';
+  } else {
+    line = `Tracking ${fmtCompactUsd(total)} live! ${bot && bot.pct < -3 ? bot.sym + ' dipped ' + bot.pct.toFixed(1) + '% — watch your stops.' : 'Setup looks clean, stay sharp!'}`;
+    pose = 'happy';
+  }
+  setYuzuLine(line, pose);
+  speakText(line);
+}
+
+document.getElementById('btn-roast')?.addEventListener('click', triggerPortfolioRoast);
+document.getElementById('btn-roast-compact')?.addEventListener('click', triggerPortfolioRoast);
+
 window.addEventListener('pagehide', () => {
   try {
     window.speechSynthesis?.cancel();
@@ -340,16 +405,104 @@ window.addEventListener('pagehide', () => {
 });
 
 // =========================================================================
-// UNIVERSAL CRYPTO SEARCH & POPULAR DRAWER
+// UNIVERSAL CRYPTO SEARCH, LIVE TRENDING DEX & POPULAR DRAWER
 // =========================================================================
 const mSearchInput = document.getElementById('market-search-input');
 const mSearchClear = document.getElementById('btn-clear-msearch');
 const mSearchResults = document.getElementById('market-search-results');
 const popularDrawer = document.getElementById('popular-drawer');
 const btnTogglePopular = document.getElementById('btn-toggle-popular');
+const trendingDrawer = document.getElementById('trending-drawer');
+const btnToggleTrending = document.getElementById('btn-toggle-trending');
 let searchDebounce = null;
 let lastSearchQuery = '';
 let cachedSearchItems = [];
+
+function renderTrendingItems(items) {
+  const wrap = document.getElementById('trending-list');
+  if (!wrap) return;
+  cachedTrendingItems = items || [];
+  if (!items || !items.length) {
+    wrap.innerHTML = `<span class="hint-line">No trending DEX runners found right now. Click REFRESH.</span>`;
+    return;
+  }
+  wrap.innerHTML = items
+    .map((it, idx) => {
+      const tracked = isCoinTracked(it);
+      const sign = it.pct >= 0 ? '+' : '';
+      const pctCol = it.pct >= 0 ? '#c8ff78' : '#f87171';
+      const boostTxt = it.boosts > 0 ? ` · ⚡${it.boosts}` : '';
+      return `<div class="sres-row">
+        <div class="sres-meta">
+          <div class="sres-title">
+            <span>${esc(it.sym)}</span>
+            <span class="src-badge">${esc(it.sourceTag || 'SOLANA')}</span>
+          </div>
+          <span class="sres-sub">MCap ${fmtCompactUsd(it.mcap)} · Liq ${fmtCompactUsd(it.liqUsd)}${esc(boostTxt)}</span>
+        </div>
+        <div class="sres-quote">
+          <div style="color:#ffffff;font-weight:600">${fmtPrice(it.price)}</div>
+          <div style="color:${pctCol}">${sign}${Number(it.pct || 0).toFixed(1)}%</div>
+        </div>
+        <div class="sres-actions">
+          <button class="track-btn ${tracked ? 'added' : ''}" data-trend-track="${idx}">${tracked ? 'ADDED' : '+ TRACK'}</button>
+          <button class="inline-btn" data-trend-scan="${idx}" title="Audit contract">SCAN</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  wrap.querySelectorAll('button[data-trend-track]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.getAttribute('data-trend-track') || '0', 10);
+      const coin = cachedTrendingItems[idx];
+      if (!coin) return;
+      if (isCoinTracked(coin)) {
+        mutateWatchlist({ action: 'remove', id: coin.id }, `Removed ${coin.sym} from watchlist.`);
+      } else {
+        mutateWatchlist({ action: 'add', coin }, `Now tracking hot DEX runner ${coin.sym}!`);
+      }
+    });
+  });
+
+  wrap.querySelectorAll('button[data-trend-scan]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.getAttribute('data-trend-scan') || '0', 10);
+      const coin = cachedTrendingItems[idx];
+      if (!coin?.address) return;
+      switchTab('scan');
+      triggerTokenScan(coin.address);
+    });
+  });
+}
+
+function loadTrendingDex(force = false) {
+  const wrap = document.getElementById('trending-list');
+  if (wrap && (!cachedTrendingItems.length || force)) {
+    wrap.innerHTML = `<span class="hint-line">Fetching live boosted Solana &amp; DEX runners...</span>`;
+  }
+  chrome.runtime.sendMessage({ type: 'FETCH_TRENDING_DEX', force }, (res) => {
+    if (chrome.runtime.lastError || !res?.ok) {
+      if (wrap) wrap.innerHTML = `<span class="hint-line">DEX feed busy — click REFRESH to retry.</span>`;
+      return;
+    }
+    renderTrendingItems(res.items || []);
+  });
+}
+
+btnToggleTrending?.addEventListener('click', () => {
+  if (!trendingDrawer) return;
+  const nextOpen = trendingDrawer.style.display === 'none';
+  trendingDrawer.style.display = nextOpen ? 'flex' : 'none';
+  btnToggleTrending.classList.toggle('active', nextOpen);
+  if (nextOpen) {
+    if (popularDrawer) popularDrawer.style.display = 'none';
+    btnTogglePopular?.classList.remove('active');
+    loadTrendingDex(false);
+  }
+});
+
+document.getElementById('btn-refresh-trending')?.addEventListener('click', () => loadTrendingDex(true));
 
 function isCoinTracked(candidate) {
   return currentMarket.some(
@@ -389,7 +542,11 @@ btnTogglePopular?.addEventListener('click', () => {
   const nextOpen = popularDrawer.style.display === 'none';
   popularDrawer.style.display = nextOpen ? 'flex' : 'none';
   btnTogglePopular.classList.toggle('active', nextOpen);
-  if (nextOpen) renderPopularChips();
+  if (nextOpen) {
+    if (trendingDrawer) trendingDrawer.style.display = 'none';
+    btnToggleTrending?.classList.remove('active');
+    renderPopularChips();
+  }
 });
 
 document.getElementById('btn-reset-watchlist')?.addEventListener('click', () => {
@@ -523,6 +680,7 @@ function mutateWatchlist(payload, speechMsg = '') {
       renderPulse(resp.market, resp.source, resp.updatedAt, resp.fearGreed, resp.solNetwork, resp.badgeSym);
     }
     if (popularDrawer?.style.display !== 'none') renderPopularChips();
+    if (trendingDrawer?.style.display !== 'none' && cachedTrendingItems.length) renderTrendingItems(cachedTrendingItems);
     if (lastSearchQuery && cachedSearchItems.length) {
       renderSearchResults(cachedSearchItems, lastSearchQuery);
     }
@@ -532,120 +690,412 @@ function mutateWatchlist(payload, speechMsg = '') {
 }
 
 // =========================================================================
-// READ-ONLY SOLANA WALLET / WHALE TRACKER UI
+// TAB 2: WALLET HUB (OWN WALLET, LIVE DEMO MODES, SAVED WALLETS & TX FEED)
 // =========================================================================
+const ALLOC_COLORS = ['#c8ff78', '#9be8ff', '#ff8bcb', '#c084fc', '#fbbf24', '#64748b'];
 const btnToggleWallet = document.getElementById('btn-toggle-wallet');
-const walletDrawer = document.getElementById('wallet-drawer');
 const walletAddrInput = document.getElementById('wallet-addr-input');
 const btnWalletSync = document.getElementById('btn-wallet-sync');
+
+function fmtRelAge(tsMs) {
+  if (!tsMs) return 'recent';
+  const sec = Math.max(1, Math.round((Date.now() - tsMs) / 1000));
+  if (sec < 60) return `${sec}s ago`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return `${Math.floor(hr / 24)}d ago`;
+}
+
+function syncHeaderWalletPill() {
+  const pill = document.getElementById('hdr-wallet-btn');
+  const lbl = document.getElementById('hdr-wallet-lbl');
+  if (!pill || !lbl) return;
+
+  if (currentWalletSnap && Array.isArray(currentWalletSnap.holdings)) {
+    const valStr = fmtCompactUsd(currentWalletSnap.totalUsd || 0);
+    if (currentWalletSnap.isDemo) {
+      pill.className = 'hdr-wallet-pill demo';
+      lbl.textContent = `DEMO · ${valStr}`;
+    } else {
+      pill.className = 'hdr-wallet-pill connected';
+      lbl.textContent = `${shortCA(currentWalletSnap.address)} · ${valStr}`;
+    }
+    return;
+  }
+
+  // Fallback to manual paper bags if non-zero
+  let manualUsd = 0;
+  for (const c of currentMarket) {
+    const { qty } = getBagRecord(c);
+    if (qty > 0) manualUsd += qty * c.price;
+  }
+  if (manualUsd > 0) {
+    pill.className = 'hdr-wallet-pill demo';
+    lbl.textContent = `BAGS · ${fmtCompactUsd(manualUsd)}`;
+  } else {
+    pill.className = 'hdr-wallet-pill';
+    lbl.textContent = 'CONNECT / DEMO';
+  }
+}
+
+function buildLiveDemoWalletSnap(existingDemo = null) {
+  const priceOf = (sym, fallback) => {
+    const found = currentMarket.find((m) => m.sym.toUpperCase() === sym.toUpperCase());
+    return found && found.price > 0 ? found.price : fallback;
+  };
+  const pctOf = (sym, fallback) => {
+    const found = currentMarket.find((m) => m.sym.toUpperCase() === sym.toUpperCase());
+    return found ? Number(found.pct || 0) : fallback;
+  };
+
+  const baseHoldings = existingDemo?.holdings?.length
+    ? existingDemo.holdings.map((h) => ({ ...h }))
+    : [
+        { sym: 'SOL', name: 'Solana', mint: null, amount: 165.0 },
+        { sym: 'JUP', name: 'Jupiter', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', amount: 16400 },
+        { sym: 'WIF', name: 'dogwifhat', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', amount: 22500 },
+        { sym: 'BONK', name: 'Bonk', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', amount: 850000000 },
+        { sym: 'USDC', name: 'USD Coin', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', amount: 2450 },
+      ];
+
+  const fallbacks = { SOL: 73.2, JUP: 0.245, WIF: 0.139, BONK: 0.0000022, USDC: 1.0, PENGU: 0.0095 };
+  const pctFallbacks = { SOL: 2.6, JUP: 1.8, WIF: 3.2, BONK: 2.9, USDC: 0.0, PENGU: 4.1 };
+
+  const holdings = baseHoldings.map((h) => {
+    const pr = h.sym === 'USDC' ? 1 : priceOf(h.sym, h.priceUsd || fallbacks[h.sym] || 1);
+    const pct = h.sym === 'USDC' ? 0 : pctOf(h.sym, h.pct24h ?? pctFallbacks[h.sym] ?? 1.2);
+    return {
+      ...h,
+      priceUsd: pr,
+      valueUsd: h.amount * pr,
+      pct24h: pct,
+    };
+  });
+
+  holdings.sort((a, b) => b.valueUsd - a.valueUsd);
+  const totalUsd = holdings.reduce((s, h) => s + h.valueUsd, 0);
+  const now = Date.now();
+  const recentTxs = existingDemo?.recentTxs?.length
+    ? existingDemo.recentTxs
+    : [
+        { signature: 'DemoSwap1JupV6RouterSolToWif99x', action: 'JUPITER SWAP · 12.0 SOL → WIF', blockTime: now - 38 * 1000, ok: true, isDemoTx: true },
+        { signature: 'DemoBuy2RaydiumPoolJupAccum88k', action: 'RAYDIUM BUY · +6,400 JUP', blockTime: now - 7 * 60 * 1000, ok: true, isDemoTx: true },
+        { signature: 'DemoClaim3MeteoraDlmmYieldSol', action: 'METEORA LP FEES · +0.84 SOL', blockTime: now - 29 * 60 * 1000, ok: true, isDemoTx: true },
+        { signature: 'DemoLimit4TakeProfitUsdcVault', action: 'LIMIT FILL · +1,200 USDC', blockTime: now - 2 * 3600 * 1000, ok: true, isDemoTx: true },
+      ];
+
+  return {
+    address: 'DemoDegen7x9K2mQvSolanaPaperAccountYUZU',
+    label: 'DEMO DEGEN PORTFOLIO',
+    isDemo: true,
+    solAmount: holdings.find((x) => x.sym === 'SOL')?.amount || 0,
+    totalUsd,
+    holdings,
+    recentTxs,
+    updatedAt: now,
+  };
+}
+
+async function activateDemoPortfolio() {
+  const snap = buildLiveDemoWalletSnap(currentWalletSnap?.isDemo ? currentWalletSnap : null);
+  currentWalletSnap = snap;
+  await chrome.storage.local.set({ trackedWalletSnap: snap, trackedWalletAddr: 'DEMO' });
+  if (walletAddrInput) walletAddrInput.value = 'DEMO PORTFOLIO (LIVE MARKET PRICING)';
+  renderWalletHoldings(snap);
+  setYuzuLine(`Demo Portfolio active (${fmtCompactUsd(snap.totalUsd)})! Click + SIMULATE SWAP to test live trades.`, 'dance');
+}
+
+async function simulateDemoSwap() {
+  if (!currentWalletSnap?.isDemo) {
+    await activateDemoPortfolio();
+    return;
+  }
+  const snap = buildLiveDemoWalletSnap(currentWalletSnap);
+  const solH = snap.holdings.find((h) => h.sym === 'SOL');
+  const candidates = ['WIF', 'JUP', 'BONK', 'PENGU'];
+  const pickSym = candidates[Math.floor(Math.random() * candidates.length)];
+  const solPr = solH?.priceUsd || 73.2;
+  const spendSol = Number((2 + Math.random() * 6).toFixed(1));
+  const usdVal = spendSol * solPr;
+
+  const mktCoin = currentMarket.find((m) => m.sym === pickSym);
+  const targetPr = mktCoin?.price || (pickSym === 'BONK' ? 0.0000022 : pickSym === 'JUP' ? 0.245 : pickSym === 'WIF' ? 0.14 : 0.0095);
+  const recvQty = usdVal / targetPr;
+
+  if (solH && solH.amount > spendSol + 5) {
+    solH.amount -= spendSol;
+  }
+  let targetH = snap.holdings.find((h) => h.sym === pickSym);
+  if (!targetH) {
+    targetH = { sym: pickSym, name: pickSym, mint: 'So11111111111111111111111111111111111111112', amount: 0, priceUsd: targetPr, pct24h: mktCoin?.pct || 2.5 };
+    snap.holdings.push(targetH);
+  }
+  targetH.amount += recvQty;
+
+  const qtyFmt = recvQty >= 1e6 ? `${(recvQty / 1e6).toFixed(1)}M` : recvQty >= 1e3 ? `${(recvQty / 1e3).toFixed(1)}K` : recvQty.toFixed(1);
+  snap.recentTxs = [
+    {
+      signature: `DemoSim${Date.now().toString(36)}`,
+      action: `SIMULATED SWAP · ${spendSol} SOL → +${qtyFmt} ${pickSym} ($${Math.round(usdVal)})`,
+      blockTime: Date.now() - 1000,
+      ok: true,
+      isDemoTx: true,
+    },
+    ...(snap.recentTxs || []),
+  ].slice(0, 12);
+
+  const refreshed = buildLiveDemoWalletSnap(snap);
+  currentWalletSnap = refreshed;
+  await chrome.storage.local.set({ trackedWalletSnap: refreshed });
+  renderWalletHoldings(refreshed);
+  setYuzuLine(`Swapped ${spendSol} SOL into +${qtyFmt} ${pickSym} in your Demo account!`, 'dance');
+}
 
 function renderWalletHoldings(snap) {
   currentWalletSnap = snap || null;
   const nwEl = document.getElementById('wallet-net-worth');
+  const titleEl = document.getElementById('wallet-title-lbl');
+  const shortEl = document.getElementById('wallet-addr-short');
+  const deltaEl = document.getElementById('wallet-24h-delta');
+  const modeBadge = document.getElementById('wallet-mode-badge');
+  const allocBar = document.getElementById('wallet-alloc-bar');
+  const allocLegend = document.getElementById('wallet-alloc-legend');
   const listEl = document.getElementById('wallet-holdings-list');
+  const txListEl = document.getElementById('wallet-tx-list');
+  const holdLbl = document.getElementById('wallet-holdings-lbl');
+  const simBtn = document.getElementById('btn-demo-sim-trade');
+  const trackAllBtn = document.getElementById('btn-track-all-wallet');
+  const solscanLink = document.getElementById('wallet-solscan-link');
+  const demoChip = document.getElementById('btn-preset-demo');
+
+  syncHeaderWalletPill();
   if (!nwEl || !listEl) return;
 
+  demoChip?.classList.toggle('active', !!snap?.isDemo);
+  document.querySelectorAll('button[data-whale-addr]').forEach((b) => {
+    b.classList.toggle('active', !snap?.isDemo && snap?.address === b.getAttribute('data-whale-addr'));
+  });
+
   if (!snap || !Array.isArray(snap.holdings)) {
-    nwEl.textContent = 'No wallet synced';
-    listEl.innerHTML = `<span class="hint-line">Paste your Phantom/Solflare address or any whale wallet — 100% read-only.</span>`;
+    if (titleEl) titleEl.textContent = 'ACTIVE WALLET';
+    nwEl.textContent = '$0.00';
+    nwEl.style.color = '#ffffff';
+    if (shortEl) shortEl.textContent = 'Not connected';
+    if (deltaEl) {
+      deltaEl.textContent = 'Try DEMO PORTFOLIO or paste address';
+      deltaEl.style.color = '#7c899e';
+    }
+    if (modeBadge) {
+      modeBadge.textContent = '100% READ-ONLY';
+      modeBadge.className = 'status-tag safe';
+    }
+    if (allocBar) allocBar.innerHTML = `<span style="width:100%;background:rgba(255,255,255,0.08)"></span>`;
+    if (allocLegend) allocLegend.innerHTML = '';
+    if (simBtn) simBtn.style.display = 'none';
+    if (trackAllBtn) trackAllBtn.style.display = 'none';
+    if (solscanLink) solscanLink.style.display = 'none';
+    if (holdLbl) holdLbl.textContent = 'TOKEN HOLDINGS';
+    listEl.innerHTML = `<span class="hint-line">Click <b>DEMO PORTFOLIO</b> above to test live PnL &amp; simulated swaps, or paste any Phantom / Solflare address.</span>`;
+    if (txListEl) txListEl.innerHTML = `<span class="hint-line">Live Solana Mainnet transactions (or Demo swap stream) appear here automatically.</span>`;
+    renderPortfolioValue();
     return;
   }
 
   const nwVal =
-    snap.totalUsd >= 10000
+    snap.totalUsd >= 100000
       ? fmtCompactUsd(snap.totalUsd)
       : `$${snap.totalUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  nwEl.textContent = `${shortCA(snap.address)} · ${nwVal}`;
-  nwEl.style.color = '#c8ff78';
+  nwEl.textContent = nwVal;
+  nwEl.style.color = snap.isDemo ? '#ff9ed2' : '#c8ff78';
 
-  if (!snap.holdings.length) {
-    listEl.innerHTML = `<span class="hint-line">Wallet has $0.00 in liquid SOL / SPL tokens.</span>`;
-    return;
+  if (titleEl) titleEl.textContent = snap.isDemo ? 'DEMO PORTFOLIO (LIVE PRICES)' : 'ON-CHAIN SOLANA WALLET';
+  if (shortEl) shortEl.textContent = snap.isDemo ? 'Paper Account · Instant' : shortCA(snap.address);
+
+  // Compute weighted 24h delta across wallet holdings
+  let prev24Sum = 0;
+  for (const h of snap.holdings) {
+    const val = Number(h.valueUsd) || 0;
+    prev24Sum += val / (1 + (Number(h.pct24h) || 0) / 100);
+  }
+  const diff24 = (snap.totalUsd || 0) - prev24Sum;
+  const pct24 = prev24Sum > 0 ? (diff24 / prev24Sum) * 100 : 0;
+  if (deltaEl) {
+    const s = diff24 >= 0 ? '+' : '-';
+    const dFmt = Math.abs(diff24) >= 1000 ? fmtCompactUsd(Math.abs(diff24)) : `$${Math.abs(diff24).toFixed(2)}`;
+    deltaEl.textContent = `24h: ${s}${dFmt} (${diff24 >= 0 ? '+' : ''}${pct24.toFixed(1)}%)`;
+    deltaEl.style.color = diff24 >= 0 ? '#c8ff78' : '#f87171';
   }
 
-  listEl.innerHTML = snap.holdings
-    .map((h, idx) => {
-      const sign = h.pct24h >= 0 ? '+' : '';
-      const pCol = h.pct24h >= 0 ? '#c8ff78' : '#f87171';
-      const qtyTxt =
-        h.amount >= 1e9
-          ? `${(h.amount / 1e9).toFixed(2)}B`
-          : h.amount >= 1e6
-            ? `${(h.amount / 1e6).toFixed(2)}M`
-            : h.amount >= 1e3
-              ? `${(h.amount / 1e3).toFixed(1)}K`
-              : h.amount >= 1
-                ? h.amount.toFixed(2)
-                : h.amount.toPrecision(3);
-      const valTxt =
-        h.valueUsd >= 10000
-          ? fmtCompactUsd(h.valueUsd)
-          : h.valueUsd >= 1
-            ? `$${h.valueUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-            : `$${h.valueUsd.toFixed(4)}`;
-      const dexId = h.mint ? `dex:solana:${h.mint}` : '';
-      const tracked = h.mint ? isCoinTracked({ id: dexId, kind: 'dex', sym: h.sym }) : false;
-      return `<div class="w-row">
-        <div>
-          <b style="color:#ffffff">${esc(h.sym)}</b>
-          <span class="muted-mono"> · ${qtyTxt}</span>
-        </div>
-        <span style="color:${pCol}">${sign}${Number(h.pct24h || 0).toFixed(1)}%</span>
-        <b style="color:#e2e8f0">${valTxt}</b>
-        ${
-          h.mint && h.sym !== 'USDC' && h.sym !== 'USDT'
-            ? `<button class="inline-btn ${tracked ? 'active' : ''}" data-wtrack-idx="${idx}" style="padding:2px 5px;font-size:8px;${tracked ? 'color:#c8ff78;border-color:rgba(200,255,120,0.45)' : ''}">${tracked ? 'ADDED' : '+ TRACK'}</button>`
-            : `<span style="width:42px"></span>`
-        }
-      </div>`;
-    })
-    .join('');
+  if (modeBadge) {
+    modeBadge.textContent = snap.isDemo ? 'DEMO PAPER' : 'MAINNET LIVE';
+    modeBadge.className = snap.isDemo ? 'status-tag warn' : 'status-tag safe';
+  }
+  if (simBtn) simBtn.style.display = snap.isDemo ? 'inline-block' : 'none';
+  if (trackAllBtn) trackAllBtn.style.display = snap.holdings.length > 1 ? 'inline-block' : 'none';
+  if (solscanLink) {
+    if (!snap.isDemo && snap.address) {
+      solscanLink.style.display = 'inline-block';
+      solscanLink.href = `https://solscan.io/account/${encodeURIComponent(snap.address)}`;
+    } else {
+      solscanLink.style.display = 'none';
+    }
+  }
+  if (holdLbl) holdLbl.textContent = `TOKEN HOLDINGS (${snap.holdings.length})`;
 
-  listEl.querySelectorAll('button[data-wtrack-idx]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = parseInt(btn.getAttribute('data-wtrack-idx') || '0', 10);
-      const h = snap.holdings[idx];
-      if (!h?.mint) return;
-      const dexId = `dex:solana:${h.mint}`;
-      if (isCoinTracked({ id: dexId, kind: 'dex', sym: h.sym })) {
-        mutateWatchlist({ action: 'remove', id: dexId }, `Removed ${h.sym} from Market watchlist.`);
-      } else {
-        mutateWatchlist(
-          {
-            action: 'add',
-            coin: {
-              id: dexId,
-              sym: h.sym,
-              name: h.name,
-              kind: 'dex',
-              address: h.mint,
-              chainId: 'solana',
-              pairUrl: h.pairUrl || `https://dexscreener.com/solana/${h.mint}`,
+  // Render Visual Allocation Bar
+  if (allocBar && allocLegend && snap.totalUsd > 0) {
+    const topSlices = snap.holdings.slice(0, 5);
+    allocBar.innerHTML = topSlices
+      .map((h, i) => {
+        const w = Math.max(2, (h.valueUsd / snap.totalUsd) * 100);
+        return `<span style="width:${w.toFixed(1)}%;background:${ALLOC_COLORS[i % ALLOC_COLORS.length]}"></span>`;
+      })
+      .join('');
+    allocLegend.innerHTML = topSlices
+      .slice(0, 4)
+      .map((h, i) => {
+        const w = Math.round((h.valueUsd / snap.totalUsd) * 100);
+        return `<span><i class="alloc-dot" style="background:${ALLOC_COLORS[i % ALLOC_COLORS.length]}"></i><b>${esc(h.sym)}</b> ${w}%</span>`;
+      })
+      .join('');
+  }
+
+  // Render Holdings Rows
+  if (!snap.holdings.length) {
+    listEl.innerHTML = `<span class="hint-line">Wallet has $0.00 in liquid SOL / SPL tokens.</span>`;
+  } else {
+    listEl.innerHTML = snap.holdings
+      .map((h, idx) => {
+        const sign = h.pct24h >= 0 ? '+' : '';
+        const pCol = h.pct24h >= 0 ? '#c8ff78' : '#f87171';
+        const qtyTxt =
+          h.amount >= 1e9
+            ? `${(h.amount / 1e9).toFixed(2)}B`
+            : h.amount >= 1e6
+              ? `${(h.amount / 1e6).toFixed(2)}M`
+              : h.amount >= 1e3
+                ? `${(h.amount / 1e3).toFixed(1)}K`
+                : h.amount >= 1
+                  ? h.amount.toFixed(2)
+                  : h.amount.toPrecision(3);
+        const valTxt =
+          h.valueUsd >= 10000
+            ? fmtCompactUsd(h.valueUsd)
+            : h.valueUsd >= 1
+              ? `$${h.valueUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              : `$${h.valueUsd.toFixed(4)}`;
+        const isCexKnown = POPULAR_COINS.some((c) => c.sym === h.sym);
+        const dexId = h.mint ? `dex:solana:${h.mint}` : `cex:${h.sym}`;
+        const tracked = isCoinTracked({ id: dexId, kind: h.mint && !isCexKnown ? 'dex' : 'cex', sym: h.sym });
+        return `<div class="w-row">
+          <div>
+            <b style="color:#ffffff">${esc(h.sym)}</b>
+            <span class="muted-mono"> · ${qtyTxt}</span>
+          </div>
+          <span style="color:${pCol}">${sign}${Number(h.pct24h || 0).toFixed(1)}%</span>
+          <b style="color:#e2e8f0">${valTxt}</b>
+          ${
+            h.sym !== 'USDC' && h.sym !== 'USDT'
+              ? `<button class="inline-btn ${tracked ? 'active' : ''}" data-wtrack-idx="${idx}" style="padding:2px 5px;font-size:8px;${tracked ? 'color:#c8ff78;border-color:rgba(200,255,120,0.45)' : ''}">${tracked ? 'ADDED' : '+ TRACK'}</button>`
+              : `<span style="width:42px"></span>`
+          }
+        </div>`;
+      })
+      .join('');
+
+    listEl.querySelectorAll('button[data-wtrack-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-wtrack-idx') || '0', 10);
+        const h = snap.holdings[idx];
+        if (!h) return;
+        const popMeta = POPULAR_COINS.find((c) => c.sym === h.sym);
+        if (popMeta) {
+          const cid = `cex:${popMeta.sym}`;
+          if (isCoinTracked({ id: cid, kind: 'cex', sym: popMeta.sym })) {
+            mutateWatchlist({ action: 'remove', id: cid }, `Removed ${h.sym} from Market.`);
+          } else {
+            mutateWatchlist({ action: 'add', coin: { ...popMeta, id: cid, kind: 'cex' } }, `Tracking ${h.sym} in Market.`);
+          }
+          return;
+        }
+        if (!h.mint) return;
+        const dexId = `dex:solana:${h.mint}`;
+        if (isCoinTracked({ id: dexId, kind: 'dex', sym: h.sym })) {
+          mutateWatchlist({ action: 'remove', id: dexId }, `Removed ${h.sym} from Market watchlist.`);
+        } else {
+          mutateWatchlist(
+            {
+              action: 'add',
+              coin: {
+                id: dexId,
+                sym: h.sym,
+                name: h.name,
+                kind: 'dex',
+                address: h.mint,
+                chainId: 'solana',
+                pairUrl: h.pairUrl || `https://dexscreener.com/solana/${h.mint}`,
+              },
             },
-          },
-          `Tracking ${h.sym} from wallet in Market.`
-        );
-      }
+            `Tracking ${h.sym} from wallet in Market.`
+          );
+        }
+      });
     });
-  });
+  }
+
+  // Render Live Activity / Transaction Stream
+  if (txListEl) {
+    const txs = Array.isArray(snap.recentTxs) ? snap.recentTxs : [];
+    if (!txs.length) {
+      txListEl.innerHTML = `<span class="hint-line">No recent transactions found for this wallet.</span>`;
+    } else {
+      txListEl.innerHTML = txs
+        .map((tx) => {
+          const age = fmtRelAge(tx.blockTime);
+          if (tx.isDemoTx) {
+            return `<div class="tx-row">
+              <span class="tx-badge swap">DEMO</span>
+              <span class="tx-desc">${esc(tx.action)}</span>
+              <span class="tx-age">${esc(age)}</span>
+              <span></span>
+            </div>`;
+          }
+          const badgeCls = tx.ok ? 'ok' : 'err';
+          const badgeTxt = tx.ok ? 'OK' : 'FAIL';
+          const desc = tx.memo ? tx.memo : `TX ${shortCA(tx.signature)} · Slot ${(tx.slot || 0).toLocaleString()}`;
+          return `<div class="tx-row">
+            <span class="tx-badge ${badgeCls}">${badgeTxt}</span>
+            <span class="tx-desc">${esc(desc)}</span>
+            <span class="tx-age">${esc(age)}</span>
+            <a class="tx-link" href="${esc(tx.solscanUrl)}" target="_blank" rel="noopener">TX ↗</a>
+          </div>`;
+        })
+        .join('');
+    }
+  }
 
   renderPortfolioValue();
 }
 
-function triggerWalletSync() {
-  const addr = String(walletAddrInput?.value || '').trim();
-  if (!addr) return;
+function triggerWalletSync(overrideAddr = '') {
+  const raw = String(overrideAddr || walletAddrInput?.value || '').trim();
+  if (!raw || raw.startsWith('DEMO')) {
+    activateDemoPortfolio();
+    return;
+  }
   if (btnWalletSync) {
     btnWalletSync.textContent = 'WAIT';
     btnWalletSync.disabled = true;
   }
-  chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: addr }, (res) => {
+  chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: raw }, (res) => {
     if (btnWalletSync) {
       btnWalletSync.textContent = 'SYNC';
       btnWalletSync.disabled = false;
     }
     if (chrome.runtime.lastError || !res?.ok || !res.wallet) {
-      const err = res?.error || 'Could not load wallet.';
+      const err = res?.error || 'Could not load Solana wallet.';
       const listEl = document.getElementById('wallet-holdings-list');
       if (listEl) listEl.innerHTML = `<span class="hint-line" style="color:#f87171">${esc(err)}</span>`;
       setYuzuLine(err, 'pout');
@@ -654,18 +1104,137 @@ function triggerWalletSync() {
     if (walletAddrInput && res.wallet.address) walletAddrInput.value = res.wallet.address;
     renderWalletHoldings(res.wallet);
     const totFmt = res.wallet.totalUsd >= 10000 ? fmtCompactUsd(res.wallet.totalUsd) : `$${res.wallet.totalUsd.toFixed(2)}`;
-    setYuzuLine(`Synced wallet ${shortCA(res.wallet.address)}: ${totFmt} across ${res.wallet.holdings.length} assets.`, 'dance');
+    setYuzuLine(`Synced wallet ${shortCA(res.wallet.address)}: ${totFmt} & ${res.wallet.recentTxs?.length || 0} live txs.`, 'dance');
   });
 }
 
-btnToggleWallet?.addEventListener('click', () => {
-  if (!walletDrawer) return;
-  const open = walletDrawer.style.display === 'none';
-  walletDrawer.style.display = open ? 'flex' : 'none';
-  btnToggleWallet.classList.toggle('active', open);
+async function renderSavedWallets() {
+  const wrap = document.getElementById('saved-wallets-wrap');
+  if (!wrap) return;
+  const { savedWallets = [] } = await chrome.storage.local.get('savedWallets');
+  if (!savedWallets.length) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'flex';
+  wrap.innerHTML = savedWallets
+    .map(
+      (w) => `<span class="chip">
+        <button data-load-saved="${esc(w.address)}" style="background:none;border:none;color:#e2e8f0;font-family:inherit;font-size:inherit;cursor:pointer">
+          <b>${esc(w.label || shortCA(w.address))}</b>
+        </button>
+        <button data-del-saved="${esc(w.address)}" title="Remove saved wallet">×</button>
+      </span>`
+    )
+    .join('');
+
+  wrap.querySelectorAll('button[data-load-saved]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const a = b.getAttribute('data-load-saved') || '';
+      if (walletAddrInput) walletAddrInput.value = a;
+      triggerWalletSync(a);
+    });
+  });
+  wrap.querySelectorAll('button[data-del-saved]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const a = b.getAttribute('data-del-saved');
+      const st = await chrome.storage.local.get('savedWallets');
+      const next = (st.savedWallets || []).filter((x) => x.address !== a);
+      await chrome.storage.local.set({ savedWallets: next });
+      renderSavedWallets();
+    });
+  });
+}
+
+btnToggleWallet?.addEventListener('click', () => switchTab('wallet'));
+document.getElementById('btn-jump-demo')?.addEventListener('click', () => {
+  switchTab('wallet');
+  activateDemoPortfolio();
+});
+document.getElementById('btn-preset-demo')?.addEventListener('click', activateDemoPortfolio);
+document.getElementById('btn-demo-sim-trade')?.addEventListener('click', simulateDemoSwap);
+
+document.querySelectorAll('button[data-whale-addr]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const addr = btn.getAttribute('data-whale-addr') || '';
+    if (walletAddrInput) walletAddrInput.value = addr;
+    triggerWalletSync(addr);
+  });
 });
 
-btnWalletSync?.addEventListener('click', triggerWalletSync);
+document.getElementById('btn-detect-tab-wallet')?.addEventListener('click', () => {
+  try {
+    chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs?.[0];
+      if (!tab?.id || /^chrome:|^edge:|^about:/i.test(tab.url || '')) {
+        chrome.tabs.create({ url: 'https://yuzuha-simulator.vercel.app' });
+        return;
+      }
+      chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_CONTEXT' }, (ctx) => {
+        const found = ctx?.detectedWallet || (ctx?.detectedCAs || [])[0] || '';
+        if (found && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(found)) {
+          if (walletAddrInput) walletAddrInput.value = found;
+          triggerWalletSync(found);
+        } else {
+          setYuzuLine('Connect Phantom/Solflare on Yuzu Web 3D — opening tab to link automatically!', 'peace');
+          chrome.tabs.create({ url: 'https://yuzuha-simulator.vercel.app' });
+        }
+      });
+    });
+  } catch { }
+});
+
+document.getElementById('btn-wallet-paste')?.addEventListener('click', async () => {
+  try {
+    const txt = (await navigator.clipboard.readText())?.trim();
+    if (txt && walletAddrInput) {
+      walletAddrInput.value = txt;
+      triggerWalletSync(txt);
+    }
+  } catch { }
+});
+
+document.getElementById('btn-wallet-save')?.addEventListener('click', async () => {
+  const addr = currentWalletSnap && !currentWalletSnap.isDemo ? currentWalletSnap.address : String(walletAddrInput?.value || '').trim();
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr)) {
+    setYuzuLine('Sync a valid Solana wallet address first to bookmark it.', 'shy');
+    return;
+  }
+  const { savedWallets = [] } = await chrome.storage.local.get('savedWallets');
+  if (!savedWallets.some((w) => w.address === addr)) {
+    const next = [{ address: addr, label: shortCA(addr) }, ...savedWallets].slice(0, 8);
+    await chrome.storage.local.set({ savedWallets: next });
+    renderSavedWallets();
+    setYuzuLine(`Saved wallet ${shortCA(addr)} to your quick-switch bar.`, 'peace');
+  }
+});
+
+document.getElementById('btn-track-all-wallet')?.addEventListener('click', () => {
+  if (!currentWalletSnap?.holdings?.length) return;
+  const top = currentWalletSnap.holdings.filter((h) => h.sym !== 'USDC' && h.sym !== 'USDT').slice(0, 4);
+  for (const h of top) {
+    const pop = POPULAR_COINS.find((c) => c.sym === h.sym);
+    if (pop && !isCoinTracked({ id: `cex:${pop.sym}`, kind: 'cex', sym: pop.sym })) {
+      mutateWatchlist({ action: 'add', coin: { ...pop, id: `cex:${pop.sym}`, kind: 'cex' } });
+    } else if (h.mint && !isCoinTracked({ id: `dex:solana:${h.mint}`, kind: 'dex', sym: h.sym })) {
+      mutateWatchlist({
+        action: 'add',
+        coin: { id: `dex:solana:${h.mint}`, sym: h.sym, name: h.name, kind: 'dex', address: h.mint, chainId: 'solana' },
+      });
+    }
+  }
+  setYuzuLine(`Added top wallet tokens to your live Market watchlist!`, 'dance');
+});
+
+document.getElementById('btn-refresh-wallet')?.addEventListener('click', () => {
+  if (currentWalletSnap?.isDemo) {
+    activateDemoPortfolio();
+  } else if (currentWalletSnap?.address) {
+    triggerWalletSync(currentWalletSnap.address);
+  }
+});
+
+btnWalletSync?.addEventListener('click', () => triggerWalletSync());
 walletAddrInput?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') triggerWalletSync();
 });
@@ -772,13 +1341,23 @@ function renderWatchlistRows() {
   if (!list) return;
 
   let rows = [...currentMarket];
+  if (watchlistFilter === 'up') rows = rows.filter((m) => m.pct >= 0);
+  else if (watchlistFilter === 'down') rows = rows.filter((m) => m.pct < 0);
+  else if (watchlistFilter === 'bags') rows = rows.filter((m) => getBagRecord(m).qty > 0);
+  else if (watchlistFilter === 'dex') rows = rows.filter((m) => m.kind === 'dex');
+
   if (marketSort.key === 'pct') {
     rows.sort((a, b) => (marketSort.dir === 'desc' ? b.pct - a.pct : a.pct - b.pct));
   } else if (marketSort.key === 'price') {
     rows.sort((a, b) => (marketSort.dir === 'desc' ? b.price - a.price : a.price - b.price));
   }
 
-  if (countLbl) countLbl.textContent = `WATCHLIST (${currentMarket.length})`;
+  if (countLbl) countLbl.textContent = `WATCHLIST (${rows.length}/${currentMarket.length})`;
+
+  if (!rows.length) {
+    list.innerHTML = `<div style="padding:10px 6px"><span class="hint-line">No coins match this filter yet. Click ALL or add coins via Search / HOT DEX.</span></div>`;
+    return;
+  }
 
   list.innerHTML = rows
     .map((m) => {
@@ -850,7 +1429,9 @@ function renderWatchlistRows() {
             </div>
           </div>
           <div class="drawer-actions">
-            <button class="d-btn ${m.pinnedTop ? 'active' : ''}" data-top-coin="${esc(id)}">${m.pinnedTop ? 'PINNED TOP' : 'PIN TOP'}</button>
+            <button class="d-btn paper" data-paper-coin="${esc(id)}" data-paper-usd="100" title="Paper-buy $100 at live price">+ DEMO $100</button>
+            <button class="d-btn paper" data-paper-coin="${esc(id)}" data-paper-usd="1000" title="Paper-buy $1,000 at live price">+ DEMO $1K</button>
+            <button class="d-btn ${m.pinnedTop ? 'active' : ''}" data-top-coin="${esc(id)}">${m.pinnedTop ? 'PINNED' : 'PIN TOP'}</button>
             <button class="d-btn ${isBadge ? 'active' : ''}" data-badge-sym="${esc(m.sym)}" title="Show on Chrome icon &amp; page overlay">${isBadge ? 'ON ICON' : 'SET ICON'}</button>
             <button class="d-btn" data-quick-alert="${esc(m.sym)}" data-qdir="above" data-qprice="${m.price}">+5% ALERT</button>
             <button class="d-btn" data-quick-alert="${esc(m.sym)}" data-qdir="below" data-qprice="${m.price}">-5% ALERT</button>
@@ -957,7 +1538,37 @@ function renderWatchlistRows() {
       triggerTokenScan(btn.getAttribute('data-open-scan'));
     });
   });
+
+  list.querySelectorAll('button[data-paper-coin]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-paper-coin');
+      const addUsd = parseFloat(btn.getAttribute('data-paper-usd') || '100') || 100;
+      const coin = currentMarket.find((x) => (x.id || `cex:${x.sym}`) === id);
+      if (!coin || !(coin.price > 0)) return;
+      const prev = getBagRecord(coin);
+      const addQty = addUsd / coin.price;
+      const newQty = prev.qty + addQty;
+      const prevCost = prev.qty > 0 && prev.entry > 0 ? prev.qty * prev.entry : prev.qty * coin.price;
+      const newEntry = (prevCost + addUsd) / newQty;
+      const cleanQty = Number(newQty >= 100 ? newQty.toFixed(2) : newQty.toPrecision(5));
+      const cleanEntry = Number(coin.price >= 1 ? newEntry.toFixed(4) : newEntry.toPrecision(5));
+      setBagRecord(id, cleanQty, cleanEntry, coin.sym);
+      await chrome.storage.local.set({ userBags: currentUserBags });
+      renderWatchlistRows();
+      initPortfolioEditor();
+      renderPortfolioValue();
+      setYuzuLine(`Paper-bought $${addUsd} of ${coin.sym} @ ${fmtPrice(coin.price)}! Tracking live PnL.`, 'dance');
+    });
+  });
 }
+
+document.querySelectorAll('#watchlist-filters button[data-wfilter]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    watchlistFilter = btn.getAttribute('data-wfilter') || 'all';
+    document.querySelectorAll('#watchlist-filters button[data-wfilter]').forEach((b) => b.classList.toggle('active', b === btn));
+    renderWatchlistRows();
+  });
+});
 
 document.querySelectorAll('.th-sort').forEach((th) => {
   th.addEventListener('click', () => {
@@ -1023,6 +1634,10 @@ function renderPulse(market, source = '', updatedAt = 0, fg = null, solNet = nul
   }
 
   syncCoinDropdowns();
+  if (currentWalletSnap?.isDemo) {
+    currentWalletSnap = buildLiveDemoWalletSnap(currentWalletSnap);
+    renderWalletHoldings(currentWalletSnap);
+  }
   renderWatchlistRows();
   initPortfolioEditor();
   renderPortfolioValue();
@@ -1114,13 +1729,24 @@ async function renderPortfolioValue() {
     pnlEl.textContent = `24h: ${sign}$${Math.abs(diff).toFixed(2)} (${diff >= 0 ? '+' : ''}${pct.toFixed(1)}%)${wSuffix}`;
     pnlEl.style.color = diff >= 0 ? '#c8ff78' : '#f87171';
   } else if (walletUsd > 0) {
-    pnlEl.textContent = `Synced SOL Wallet (${currentWalletSnap.holdings.length} assets)`;
-    pnlEl.style.color = '#9be8ff';
+    const modePrefix = currentWalletSnap?.isDemo ? 'Demo Portfolio' : 'Synced SOL Wallet';
+    pnlEl.textContent = `${modePrefix} (${currentWalletSnap.holdings.length} assets)`;
+    pnlEl.style.color = currentWalletSnap?.isDemo ? '#ff9ed2' : '#9be8ff';
   } else {
-    pnlEl.textContent = 'Set Qty + Entry $ or sync WALLET';
+    pnlEl.textContent = 'Connect WALLET or try DEMO';
     pnlEl.style.color = '#7c899e';
   }
+  syncHeaderWalletPill();
 }
+
+document.getElementById('btn-clear-bags')?.addEventListener('click', async () => {
+  currentUserBags = {};
+  await chrome.storage.local.set({ userBags: {} });
+  initPortfolioEditor();
+  renderWatchlistRows();
+  renderPortfolioValue();
+  setYuzuLine('Cleared manual paper holdings.', 'shy');
+});
 
 document.getElementById('btn-edit-bags')?.addEventListener('click', (e) => {
   const ed = document.getElementById('bag-editor');
@@ -1765,6 +2391,9 @@ chrome.storage.onChanged.addListener((changes) => {
   if (changes.priceAlerts) {
     renderPriceAlerts();
   }
+  if (changes.trackedWalletSnap?.newValue) {
+    renderWalletHoldings(changes.trackedWalletSnap.newValue);
+  }
 });
 
 // =========================================================================
@@ -1844,8 +2473,11 @@ chrome.storage.local
 
     currentBadgeSym = st.badgeSym || 'SOL';
     currentUserBags = st.userBags || {};
-    if (st.trackedWalletAddr && walletAddrInput) walletAddrInput.value = st.trackedWalletAddr;
+    if (st.trackedWalletAddr && walletAddrInput) {
+      walletAddrInput.value = st.trackedWalletAddr === 'DEMO' ? 'DEMO PORTFOLIO (LIVE MARKET PRICING)' : st.trackedWalletAddr;
+    }
     if (st.trackedWalletSnap) renderWalletHoldings(st.trackedWalletSnap);
+    renderSavedWallets();
 
     if (st.yuzuMiniCam) {
       const idx = CAM_MODES.findIndex((c) => c.key === st.yuzuMiniCam);

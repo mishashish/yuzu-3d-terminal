@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "$YUZU — 3D Companion, Crypto Watchlist & Token Scanner",
-  "version": "2.6.0",
-  "description": "3D Yuzu companion with inline X/Twitter CA badges, DEX Paid & holder audit, read-only Solana wallet tracker, phishing shield & watchlist.",
+  "version": "2.7.0",
+  "description": "3D Yuzu companion with live Solana wallet & TX activity tracker, Demo paper trading, HOT DEX runners, anti-rug scanner & X badges.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

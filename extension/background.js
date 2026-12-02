@@ -40,6 +40,14 @@ const KNOWN_CEX_CATALOG = [
   { sym: 'PYTH', name: 'Pyth Network', binance: 'PYTHUSDT', okx: 'PYTH-USDT', cg: 'pyth-network' },
   { sym: 'PENGU', name: 'Pudgy Penguins', binance: 'PENGUUSDT', okx: 'PENGU-USDT', cg: 'pudgy-penguins' },
   { sym: 'TRUMP', name: 'OFFICIAL TRUMP', binance: 'TRUMPUSDT', okx: 'TRUMP-USDT', cg: 'official-trump' },
+  { sym: 'POPCAT', name: 'Popcat', binance: null, okx: 'POPCAT-USDT', cg: 'popcat' },
+  { sym: 'FARTCOIN', name: 'Fartcoin', binance: null, okx: 'FARTCOIN-USDT', cg: 'fartcoin' },
+  { sym: 'MEW', name: 'cat in a dogs world', binance: null, okx: 'MEW-USDT', cg: 'cat-in-a-dogs-world' },
+  { sym: 'TAO', name: 'Bittensor', binance: 'TAOUSDT', okx: 'TAO-USDT', cg: 'bittensor' },
+  { sym: 'ONDO', name: 'Ondo', binance: 'ONDOUSDT', okx: 'ONDO-USDT', cg: 'ondo-finance' },
+  { sym: 'ENA', name: 'Ethena', binance: 'ENAUSDT', okx: 'ENA-USDT', cg: 'ethena' },
+  { sym: 'PENDLE', name: 'Pendle', binance: 'PENDLEUSDT', okx: 'PENDLE-USDT', cg: 'pendle' },
+  { sym: 'VIRTUAL', name: 'Virtuals Protocol', binance: 'VIRTUALUSDT', okx: 'VIRTUAL-USDT', cg: 'virtual-protocol' },
   { sym: 'SHIB', name: 'Shiba Inu', binance: 'SHIBUSDT', okx: 'SHIB-USDT', cg: 'shiba-inu' },
   { sym: 'FET', name: 'Artificial Superintelligence', binance: 'FETUSDT', okx: 'FET-USDT', cg: 'fetch-ai' },
 ];
@@ -536,13 +544,18 @@ async function fetchReadOnlyWallet(rawAddr) {
     return { ok: false, error: 'Enter a valid base58 Solana wallet address or Solscan link.' };
   }
 
-  // 1. Fetch SOL + SPL accounts via Yuzu Vercel RPC proxy, with direct publicnode getBalance fallback
-  const [proxyData, directBal, st] = await Promise.all([
+  // 1. Fetch SOL + SPL accounts + live on-chain TX signatures in parallel
+  const [proxyData, directBal, sigsResp, st] = await Promise.all([
     fetchJson(`https://yuzuha-simulator.vercel.app/api/wallet?address=${encodeURIComponent(address)}`, 6500),
     fetchJson('https://solana-rpc.publicnode.com', 4200, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getBalance', params: [address] }),
+    }),
+    fetchJson('https://solana-rpc.publicnode.com', 4500, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'getSignaturesForAddress', params: [address, { limit: 12 }] }),
     }),
     chrome.storage.local.get('market'),
   ]);
@@ -632,16 +645,88 @@ async function fetchReadOnlyWallet(rawAddr) {
   holdings.sort((a, b) => b.valueUsd - a.valueUsd);
   const totalUsd = holdings.reduce((s, h) => s + h.valueUsd, 0);
 
+  const rawSigs = Array.isArray(sigsResp?.result) ? sigsResp.result : [];
+  const recentTxs = rawSigs.slice(0, 12).map((s) => ({
+    signature: s.signature,
+    slot: s.slot || 0,
+    blockTime: s.blockTime ? s.blockTime * 1000 : null,
+    ok: !s.err,
+    memo: s.memo ? String(s.memo).slice(0, 48) : null,
+    solscanUrl: `https://solscan.io/tx/${s.signature}`,
+  }));
+
   const walletSnap = {
     address,
+    isDemo: false,
     solAmount,
     totalUsd,
-    holdings: holdings.slice(0, 15),
+    holdings: holdings.slice(0, 18),
+    recentTxs,
     updatedAt: Date.now(),
   };
 
   await chrome.storage.local.set({ trackedWalletSnap: walletSnap, trackedWalletAddr: address });
   return { ok: true, wallet: walletSnap };
+}
+
+let trendingCache = { ts: 0, items: [] };
+async function fetchTrendingDexRunners(force = false) {
+  if (!force && trendingCache.items.length && Date.now() - trendingCache.ts < 60 * 1000) {
+    return { ok: true, items: trendingCache.items };
+  }
+  const boosts = await fetchJson('https://api.dexscreener.com/token-boosts/top/v1', 4800);
+  if (!Array.isArray(boosts) || !boosts.length) {
+    return { ok: false, items: trendingCache.items || [] };
+  }
+  const picked = [];
+  const seen = new Set();
+  for (const b of boosts) {
+    const addr = b?.tokenAddress;
+    const ch = b?.chainId || 'solana';
+    if (!addr || seen.has(addr.toLowerCase())) continue;
+    // Prioritize Solana + major chains
+    if (!/^(solana|ethereum|base|bsc|sui)$/i.test(ch)) continue;
+    seen.add(addr.toLowerCase());
+    picked.push({ addr, chainId: ch, boosts: Number(b.totalAmount || b.amount || 0) });
+    if (picked.length >= 16) break;
+  }
+  if (!picked.length) return { ok: false, items: [] };
+
+  const pairResp = await fetchJson(
+    `https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(picked.map((x) => x.addr).join(','))}`,
+    5200
+  );
+  const pairs = Array.isArray(pairResp?.pairs) ? pairResp.pairs : [];
+  const out = [];
+  for (const pInfo of picked) {
+    const best = pairs
+      .filter((p) => (p.baseToken?.address || '').toLowerCase() === pInfo.addr.toLowerCase())
+      .sort((a, b) => (Number(b.liquidity?.usd) || 0) - (Number(a.liquidity?.usd) || 0))[0];
+    if (!best) continue;
+    const liq = Number(best.liquidity?.usd || 0);
+    const price = parseFloat(best.priceUsd || 0);
+    if (!(price > 0) || liq < 4000) continue;
+    const sym = String(best.baseToken?.symbol || 'TOKEN').replace(/^\$+/, '').toUpperCase();
+    out.push({
+      id: `dex:${best.chainId || pInfo.chainId}:${pInfo.addr}`,
+      sym,
+      name: best.baseToken?.name || sym,
+      kind: 'dex',
+      chainId: best.chainId || pInfo.chainId,
+      sourceTag: `${String(best.chainId || pInfo.chainId).toUpperCase()}`,
+      address: pInfo.addr,
+      pairUrl: best.url || `https://dexscreener.com/${pInfo.chainId}/${pInfo.addr}`,
+      price,
+      pct: Number(best.priceChange?.h24 || 0),
+      mcap: Number(best.marketCap || best.fdv || 0),
+      liqUsd: liq,
+      volUsd: Number(best.volume?.h24 || 0),
+      boosts: Number(best.boosts?.active || pInfo.boosts || 0),
+    });
+    if (out.length >= 10) break;
+  }
+  if (out.length) trendingCache = { ts: Date.now(), items: out };
+  return { ok: true, items: out };
 }
 
 async function fetchFearGreed(force = false) {
@@ -1283,9 +1368,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // Call sidePanel.open synchronously first to preserve Chrome's transient user gesture!
     try {
       if (sender?.tab?.windowId && chrome.sidePanel?.open) {
-        chrome.sidePanel.open({ windowId: sender.tab.windowId }).catch(() => {});
+        chrome.sidePanel.open({ windowId: sender.tab.windowId }).catch(() => { });
       }
-    } catch {}
+    } catch { }
     chrome.storage.local
       .set({ pendingAction: { type: 'scan', query: msg.ca, ts: Date.now() } })
       .then(() => sendResponse({ ok: true }))
@@ -1296,6 +1381,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     fetchReadOnlyWallet(msg.address)
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, error: String(err?.message || 'Wallet lookup failed') }));
+    return true;
+  }
+  if (msg?.type === 'FETCH_TRENDING_DEX') {
+    fetchTrendingDexRunners(!!msg.force)
+      .then((res) => sendResponse(res))
+      .catch(() => sendResponse({ ok: false, items: [] }));
     return true;
   }
   if (msg?.type === 'TRACK_TIME') {
