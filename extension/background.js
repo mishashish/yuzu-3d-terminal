@@ -1064,7 +1064,7 @@ async function scanToken(rawQuery) {
     const kAddr = knownMap[h.address];
     const t = String(kOwner?.type || kAddr?.type || '').toUpperCase();
     const nm = String(kOwner?.name || kAddr?.name || '').toUpperCase();
-    if (/AMM|POOL|LOCKER|VAULT|RAYDIUM|ORCA|METEORA|PUMP\.FUN|EXCHANGE|CEX|BINANCE|COINBASE|OKX|BYBIT|KRAKEN|CRYPTO\.COM|UPBIT|KUCOIN|GATE\.IO/i.test(t + ' ' + nm)) {
+    if (/AMM|POOL|LOCKER|VAULT|RAYDIUM|ORCA|METEORA|PUMP\.FUN|EXCHANGE|CEX|BINANCE|COINBASE|OKX|BYBIT|KRAKEN|CRYPTO\.COM|UPBIT|KUCOIN|GATE\.IO|TREASURY|VESTING|DAO|STAKING|GOVERNANCE|WORMHOLE/i.test(t + ' ' + nm)) {
       return false;
     }
     return true;
@@ -1077,9 +1077,18 @@ async function scanToken(rawQuery) {
     : null;
   const top1Pct = top10Slice.length ? Number(Number(top10Slice[0].pct || 0).toFixed(1)) : null;
 
+  const isBluechip =
+    liquidityUsd >= 500000 &&
+    marketCap >= 25000000 &&
+    mintRevoked !== false &&
+    freezeRevoked !== false &&
+    !rugFull?.rugged;
+
   let safetyLevel = 'SAFE';
   const hasDangerRisk = risks.some((r) => /danger|high|critical/i.test(r.level)) || !!rugFull?.rugged;
-  if (
+  if (isBluechip) {
+    safetyLevel = 'SAFE';
+  } else if (
     liquidityUsd < 5000 ||
     hasDangerRisk ||
     mintRevoked === false ||
