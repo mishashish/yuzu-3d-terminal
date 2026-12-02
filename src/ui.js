@@ -48,9 +48,27 @@ export function initUI(stage) {
   $$('[data-ticker]').forEach((el) => (el.textContent = TOKEN.ticker));
   $$('[data-tagline]').forEach((el) => (el.textContent = TOKEN.tagline));
   $$('[data-tax]').forEach((el) => (el.textContent = `${TOKEN.buyTax}% / ${TOKEN.sellTax}%`));
-  document.title = `$${TOKEN.ticker} — ${TOKEN.tagline}`;
+  document.title = `$${TOKEN.ticker}® // DIGITAL UNIVERSE 2026`;
   $('#ca-value').textContent = hasCA() ? TOKEN.contractAddress : 'Launching soon — set CA in config.js';
   if ($('#link-twitter')) $('#link-twitter').href = TOKEN.links.twitter;
+  const tgLink = $('#link-telegram');
+  if (tgLink && TOKEN.links.telegram && TOKEN.links.telegram.replace(/\/+$/, '') !== 'https://t.me') {
+    tgLink.href = TOKEN.links.telegram;
+    tgLink.style.display = '';
+  }
+
+  // Hydrate persisted Bond state from localStorage on initial load
+  const BOND_RANKS = ['STRANGER', 'FRIEND', 'CRUSH', 'OBSESSED', 'SOULMATE'];
+  const syncBondUI = (count, affection, bondLevel) => {
+    if ($('#pat-count')) $('#pat-count').textContent = count;
+    if (affection != null && $('#bond-bar-fill')) {
+      $('#bond-bar-fill').style.width = `${Math.round(affection)}%`;
+    }
+    if (bondLevel != null && $('#bond-rank')) {
+      $('#bond-rank').textContent = `LVL ${bondLevel} · ${BOND_RANKS[bondLevel - 1] || 'SOULMATE'}`;
+    }
+  };
+  syncBondUI(stage.patCount || 0, stage.affection ?? 15, stage.bondLevel || 1);
 
   // Header charm load segments
   const loadSegs = [];
@@ -186,20 +204,6 @@ export function initUI(stage) {
     toast(next ? 'Yuzu heartbeat audio enabled' : 'Heartbeat audio muted');
   });
 
-  // Viral OG Airdrop Multiplier Lock button
-  let ogLocked = false;
-  const MULT_BY_LVL = ['1.0×', '1.5×', '2.5×', '3.5×', '5.0×'];
-  $('#btn-claim-og')?.addEventListener('click', () => {
-    const mult = MULT_BY_LVL[(stage.bondLevel || 1) - 1] || '1.0×';
-    ogLocked = true;
-    const btn = $('#btn-claim-og');
-    if (btn) btn.textContent = `OG PASS ACTIVE (${mult})`;
-    const msg = `Nice! You locked your OG Airdrop Pass at ${mult}! Keep petting my head and chatting to reach 5.0x SOULMATE!`;
-    stage.react('happy', null, msg);
-    appendChat(`> [OG PASS] ${msg}`, 'bot');
-    ai.speak(msg);
-  });
-
   // Action buttons
   $$('[data-react]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -241,6 +245,8 @@ export function initUI(stage) {
       setViewMode(stage.viewMode === 'skeleton' ? 'normal' : 'skeleton', true);
     } else if (k === 't') {
       tourActive ? stopTour() : startTour();
+    } else if (k === 'o') {
+      triggerCinema();
     } else if (k === 'l') {
       forgeOverlay?.classList.add('open');
       drawForge();
@@ -371,7 +377,7 @@ export function initUI(stage) {
           $('#band-1')?.scrollIntoView({ behavior: 'smooth' });
           setViewMode('normal', false);
           spotlight('#band-1 .col-left .editorial-block', 5500);
-          const msg = 'Welcome to $YUZU! On the left you have the token card, OG Airdrop Multiplier, and my live ECG heartbeat. Pet my head to level up BOND!';
+          const msg = 'Welcome to $YUZU! On the left you have the token card and my live ECG heartbeat. Pet my head to level up BOND!';
           stage.react('wave', null, msg);
           appendChat(`> [TOUR 1/4] ${msg}`, 'bot');
           ai.speak(msg);
@@ -540,11 +546,11 @@ export function initUI(stage) {
       <p><b>Yuzu (ENTITY #001)</b> is the first autonomous 3D digital companion on Solana, born in 2026 from a glitch signal out of the <b>Cyber Y2K</b> era.</p>
       <ul>
         <li><b>Living Personality:</b> Yuzu talks freely about anything — crypto, life, jokes, or flirting — and genuinely gets sulky if you throw 3D glass orbs at her.</li>
-        <li><b>Bond Progression (LVL 1–5):</b> Rub her head to level up Bond (<code>STRANGER → SOULMATE</code>), boost your OG Airdrop Multiplier up to <code>5.0×</code>, and win her back if she pouts.</li>
+        <li><b>Bond Progression (LVL 1–5):</b> Rub her head to level up Bond (<code>STRANGER → SOULMATE</code>), unlock new reactions, and win her back if she pouts.</li>
         <li><b>Terminal Host:</b> Tracks live crypto markets, voices pump &amp; dump briefs, demonstrates her 3D X-ray skeleton rig, and forges custom chrome/glass 3D medallions.</li>
       </ul>`,
     extension: `
-      <h3>CHROME EXTENSION // CRYPTO COMPANION (v1.2.0)</h3>
+      <h3>CHROME EXTENSION // CRYPTO COMPANION (v1.2.1)</h3>
       <p>Install Yuzu directly into Chrome, Brave, or Edge to track <b>SOL, BTC, ETH, WIF, BONK, PEPE, JUP</b> 24h pumps &amp; dumps with a live mini 3D Yuzu, voice briefs, desktop alerts, and a draggable floating widget.</p>
       <div style="margin:8px 0 12px">
         <a class="gloss-btn gloss-pink" href="/yuzu-chrome-extension.zip" download="yuzu-chrome-extension.zip" style="width:100%;text-align:center">DOWNLOAD CHROME EXTENSION (.ZIP)</a>
@@ -561,7 +567,7 @@ export function initUI(stage) {
       <p><b>$${TOKEN.ticker}</b> is an interactive Cyber Y2K art memecoin on Solana powered by a living 3D VRM companion right inside the web terminal.</p>
       <ul>
         <li><b>Bespoke 3D Sanctuary:</b> Full 360° liquid-chrome tribals, iridescent crystal prisms, glass orbs, and real-time reflections.</li>
-        <li><b>Interactive Companion:</b> Eye LookAt tracking, synchronized heartbeat pulse, throwable 3D glass orbs, live voice AI, and OG Airdrop Multiplier progression.</li>
+        <li><b>Interactive Companion:</b> Eye LookAt tracking, synchronized heartbeat pulse, throwable 3D glass orbs, live voice AI, and persistent Bond progression.</li>
       </ul>`,
     tokenomics: `
       <h3>02 // TOKENOMICS</h3>
@@ -588,7 +594,7 @@ export function initUI(stage) {
     faq: `
       <h3>05 // FAQ</h3>
       <ul>
-        <li><b>How do I boost my OG Airdrop Multiplier?</b> Hold and rub your cursor over Yuzu's head (or click <code>PET</code> and chat) to level up <code>BOND LVL 1–5</code> up to <code>5.0×</code>.</li>
+        <li><b>How do I level up Bond?</b> Hold and rub your cursor over Yuzu's head (or click <code>PET</code> and chat) to level up <code>BOND LVL 1–5</code> from <code>STRANGER</code> to <code>SOULMATE</code>.</li>
         <li><b>How do I connect my wallet?</b> Click <code>CONNECT</code> in the top right (supports Phantom, Solflare, and Backpack).</li>
         <li><b>How do I launch with my own CA?</b> Paste your Solana mint address into <code>src/config.js</code> to auto-enable Jupiter, Raydium, live price, and DexScreener chart.</li>
       </ul>`,
@@ -622,10 +628,15 @@ export function initUI(stage) {
       docsOverlay?.classList.remove('open');
       forgeOverlay?.classList.remove('open');
       modStudio.close();
+      return;
     }
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key.toLowerCase() === 'm') {
-      modStudio.open();
+      const modEl = $('#mod-overlay');
+      if (modEl?.classList.contains('open')) modStudio.close();
+      else modStudio.open();
     }
   });
   $$('#docs-tabs .gloss-key').forEach((btn) => {
@@ -704,6 +715,7 @@ export function initUI(stage) {
   $$('#cam-chips [data-cam]').forEach((btn) => {
     btn.addEventListener('click', () => {
       $$('#cam-chips [data-cam]').forEach((b) => b.classList.remove('active'));
+      $('#btn-cinema')?.classList.remove('active');
       btn.classList.add('active');
       stage.setCameraPreset(btn.dataset.cam);
     });
@@ -711,11 +723,37 @@ export function initUI(stage) {
 
   // Turntable toggle
   const btnSpin = $('#btn-turntable');
-  btnSpin.addEventListener('click', () => {
+  const btnCinema = $('#btn-cinema');
+  btnSpin?.addEventListener('click', () => {
+    if (stage.cinema) {
+      stage.stopCinemaShow(true);
+      btnCinema?.classList.remove('active');
+    }
     const next = !stage.turntable;
     stage.setTurntable(next);
     btnSpin.classList.toggle('active', next);
   });
+
+  // Cinematic 360° Flythrough + Live 3D Holographic Laser Scan Show
+  const triggerCinema = () => {
+    if (stage.cinema) {
+      stage.stopCinemaShow(true);
+      btnCinema?.classList.remove('active');
+      setViewMode('normal', false);
+      return;
+    }
+    $$('#cam-chips [data-cam]').forEach((b) => b.classList.remove('active'));
+    btnSpin?.classList.remove('active');
+    btnCinema?.classList.add('active');
+    stage.opts.onCinemaView = (mode) => setViewMode(mode, false);
+    stage.startCinemaShow({
+      onEnd: () => {
+        btnCinema?.classList.remove('active');
+        setViewMode('normal', false);
+      },
+    });
+  };
+  btnCinema?.addEventListener('click', triggerCinema);
 
   // 3-Mode Outfit Switcher (FULL / CYBER / BEACH)
   $$('#outfit-chips [data-outfit]').forEach((btn) => {
@@ -735,7 +773,7 @@ export function initUI(stage) {
   });
 
   // Scroll-linked camera, active nav link & Yuzu contextual section hints
-  const navPills = $$('.nav-link');
+  const navPills = $$('.nav-link[data-band]');
   const BAND_HINTS = [
     null,
     { pose: 'peace', text: '002 CONTROL — drag the Motion Engine sliders or click SKELETON to inspect my 3D rig!' },
@@ -834,6 +872,7 @@ export function initUI(stage) {
     $('#btn-wallet')?.classList.toggle('connected', isConnected);
     if (!isConnected || !address) {
       lastConnectedAddr = null;
+      document.documentElement.dataset.yuzuWallet = '';
       $('#wallet-label').textContent = 'CONNECT';
       $('#bw-addr').textContent = 'NOT CONNECTED';
       $('#bw-sol').textContent = '—';
@@ -842,6 +881,10 @@ export function initUI(stage) {
     }
     const isNew = address !== lastConnectedAddr;
     lastConnectedAddr = address;
+    if (namespace === 'solana') {
+      document.documentElement.dataset.yuzuWallet = address;
+      try { window.postMessage({ type: 'YUZU_EXT_WALLET_SYNC', address }, '*'); } catch {}
+    }
     $('#wallet-label').textContent = shortAddr(address);
     $('#bw-addr').textContent = shortAddr(address);
 
@@ -953,41 +996,97 @@ export function initUI(stage) {
         $('#wave-dot').setAttribute('cy', samples[samples.length - 1].toFixed(1));
       }
     },
-    onOrbHit(hitCount, pos) {
+    onOrbHit(hitCount, pos, isCounter = false) {
+      if (isCounter) {
+        const msg = 'Catch THIS!!';
+        ai.setMood('offended', `The user threw a 3rd orb so you caught it and hurled it right back at their screen!`);
+        stage.say(msg);
+        return;
+      }
       const lines = [
-        'Ow!! Why are you throwing a glass orb at me?!',
-        'Hey, stop that! I am seriously about to get mad at you!',
-        'That\'s it, I\'m offended! Apologize or pet my head before I talk to you again!',
+        'Ow!! Did you seriously just throw a glass orb at me?!',
+        'Do that ONE more time and see what happens.',
       ];
-      const msg = lines[Math.min(lines.length - 1, hitCount - 1)];
+      const msg = lines[(hitCount - 1) % lines.length];
       ai.setMood('offended', `The user just threw a 3D glass orb at you (hit #${hitCount})!`);
       stage.setOffended(true);
       appendChat(`> ${msg}`, 'bot');
       stage.react('bonk', pos, msg);
       ai.speak(msg);
     },
+    onScreenSmash() {
+      let overlay = document.getElementById('yuzu-screen-crack');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'yuzu-screen-crack';
+        overlay.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9998;transition:opacity 0.5s ease;';
+        overlay.innerHTML = `
+          <div id="yuzu-smash-flash" style="position:absolute;inset:0;background:radial-gradient(circle at 56% 52%, rgba(255,255,255,0.95) 0%, rgba(155,232,255,0.38) 26%, transparent 66%);opacity:1;transition:opacity 0.22s ease-out;"></div>
+          <svg viewBox="0 0 1280 720" preserveAspectRatio="none" style="width:100%;height:100%;filter:drop-shadow(0 0 5px rgba(165,235,255,0.5)) drop-shadow(1px 2px 4px rgba(0,0,0,0.92));">
+            <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <!-- Jagged impact crater shards (offset slightly right-lower so Yuzu's face stays 100% clear) -->
+              <polygon points="736,386 749,374 764,383 758,399 742,404 729,395" fill="rgba(235,248,255,0.28)" stroke="rgba(255,255,255,0.96)" stroke-width="2.2"/>
+              <polygon points="749,374 772,362 781,379 764,383" fill="rgba(200,238,255,0.18)" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>
+              <polygon points="729,395 712,382 724,368 736,386" fill="rgba(255,255,255,0.16)" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>
+              <path d="M712,382 L726,363 L754,358 L782,374 L776,405 L748,416 L719,406 Z" stroke="rgba(225,245,255,0.78)" stroke-width="1.6"/>
+              <path d="M688,376 L714,342 L766,336 L806,366 L798,422 L752,442 L698,420 Z" stroke="rgba(205,238,255,0.48)" stroke-width="1.2" stroke-dasharray="34 8 22 6 44 9"/>
+              <!-- Organic jagged primary radial cracks -->
+              <path d="M736,386 L694,352 L658,334 L612,286 L554,244 L488,182 L412,126 L318,44 L245,-12" stroke="rgba(255,255,255,0.94)" stroke-width="2.5"/>
+              <path d="M612,286 L562,296 L496,282 L418,302 L326,292" stroke="rgba(210,242,255,0.72)" stroke-width="1.4"/>
+              <path d="M749,374 L778,318 L816,274 L868,208 L938,148 L1024,68 L1128,-14" stroke="rgba(255,255,255,0.95)" stroke-width="2.6"/>
+              <path d="M816,274 L864,284 L934,262 L1018,282 L1115,266" stroke="rgba(255,175,225,0.68)" stroke-width="1.4"/>
+              <path d="M764,383 L832,392 L914,378 L1008,398 L1124,386 L1292,412" stroke="rgba(255,255,255,0.9)" stroke-width="2.2"/>
+              <path d="M914,378 L968,342 L1048,328" stroke="rgba(195,238,255,0.62)" stroke-width="1.2"/>
+              <path d="M758,399 L814,456 L878,504 L956,578 L1048,652 L1146,734" stroke="rgba(255,255,255,0.95)" stroke-width="2.6"/>
+              <path d="M814,456 L792,524 L812,598 L796,684 L808,732" stroke="rgba(190,236,255,0.74)" stroke-width="1.5"/>
+              <path d="M742,404 L682,462 L614,518 L522,586 L418,668 L324,734" stroke="rgba(255,255,255,0.94)" stroke-width="2.4"/>
+              <path d="M614,518 L632,588 L608,664 L622,732" stroke="rgba(215,242,255,0.66)" stroke-width="1.3"/>
+              <path d="M729,395 L646,412 L548,402 L436,428 L294,418 L142,448 L-14,438" stroke="rgba(255,255,255,0.9)" stroke-width="2.2"/>
+              <path d="M548,402 L486,458 L398,484" stroke="rgba(255,180,225,0.58)" stroke-width="1.2"/>
+              <path d="M744,370 L738,288 L756,204 L742,108 L762,-12" stroke="rgba(220,245,255,0.8)" stroke-width="1.7"/>
+            </g>
+          </svg>`;
+        document.body.appendChild(overlay);
+      }
+      overlay.style.opacity = '1';
+      const fl = document.getElementById('yuzu-smash-flash');
+      if (fl) {
+        fl.style.opacity = '1';
+        setTimeout(() => { fl.style.opacity = '0'; }, 90);
+      }
+      // WebAudio glass crack crunch
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = ctx.createBuffer(1, ctx.sampleRate * 0.28, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.055));
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.value = 2400;
+        const g = ctx.createGain();
+        g.gain.value = 0.55;
+        src.connect(hp).connect(g).connect(ctx.destination);
+        src.start();
+      } catch { }
+      const msg = 'Told you. Apologize and pet my head or stay behind cracked glass.';
+      appendChat(`> ${msg}`, 'bot');
+      stage.say(msg);
+      ai.speak(msg);
+    },
     onPat(count, affection, bondLevel, type) {
-      $('#pat-count').textContent = count;
-      if (type === 'headpat' && stage.offended) {
-        stage.setOffended(false);
-        ai.setMood('happy', 'The user petted your head and made up with you.');
-      }
-      if (affection != null) {
-        const fill = $('#bond-bar-fill');
-        if (fill) fill.style.width = `${Math.round(affection)}%`;
-      }
-      if (bondLevel != null) {
-        const ranks = ['STRANGER', 'FRIEND', 'CRUSH', 'OBSESSED', 'SOULMATE'];
-        const rankEl = $('#bond-rank');
-        if (rankEl) rankEl.textContent = `LVL ${bondLevel} · ${ranks[bondLevel - 1] || 'SOULMATE'}`;
-        const mult = MULT_BY_LVL[bondLevel - 1] || '5.0×';
-        const multEl = $('#og-mult');
-        if (multEl) multEl.textContent = `${mult} · LVL ${bondLevel}`;
-        if (ogLocked) {
-          const btn = $('#btn-claim-og');
-          if (btn) btn.textContent = `✓ OG PASS ACTIVE (${mult})`;
+      if (type === 'headpat') {
+        const crack = document.getElementById('yuzu-screen-crack');
+        if (crack) crack.style.opacity = '0';
+        if (stage.offended) {
+          stage.setOffended(false);
+          ai.setMood('happy', 'The user petted your head and made up with you.');
         }
       }
+      syncBondUI(count, affection, bondLevel);
     },
   };
 }

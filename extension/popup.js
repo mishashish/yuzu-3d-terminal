@@ -193,13 +193,35 @@ function notify3D(payload) {
   } catch { }
 }
 
+const VIEW_MODES = [
+  { key: 'normal', label: 'X-RAY' },
+  { key: 'skeleton', label: 'RIG: BONES' },
+  { key: 'wireframe', label: 'RIG: MESH' },
+];
+let viewModeIdx = 0;
+
 window.addEventListener('message', (e) => {
   if (e.data?.type === 'YUZU_MINI_READY') {
     miniReady = true;
     stageWrap?.classList.add('ready');
     notify3D({ type: 'YUZU_CAM', cam: CAM_MODES[camModeIdx].key });
     notify3D({ type: 'YUZU_OUTFIT', outfit: OUTFIT_MODES[outfitModeIdx].key });
+    notify3D({ type: 'YUZU_VIEW', view: VIEW_MODES[viewModeIdx].key });
     notify3D({ type: 'YUZU_POSE', pose: lastPose });
+  } else if (e.data?.type === 'YUZU_MINI_REACTION') {
+    const d = e.data;
+    if (d.text) {
+      const clean = stripEmojis(d.text);
+      if (speechEl) speechEl.textContent = clean;
+      if (speechCompactEl) speechCompactEl.textContent = clean;
+      lastBrief = clean;
+    }
+    const bpmPill = document.getElementById('stage-bpm-pill');
+    if (bpmPill) {
+      const bpm = d.bpm || 96;
+      const lvl = d.bondLevel ? ` · LVL ${d.bondLevel}` : '';
+      bpmPill.textContent = `♥ ${bpm} BPM${lvl}`;
+    }
   }
 });
 
@@ -230,6 +252,18 @@ document.querySelectorAll('.stage-chip[data-pose]').forEach((btn) => {
     const pose = btn.getAttribute('data-pose');
     if (pose) notify3D({ type: 'YUZU_POSE', pose });
   });
+});
+
+const btnStageXray = document.getElementById('btn-stage-xray');
+btnStageXray?.addEventListener('click', () => {
+  viewModeIdx = (viewModeIdx + 1) % VIEW_MODES.length;
+  const v = VIEW_MODES[viewModeIdx];
+  btnStageXray.textContent = v.label;
+  btnStageXray.classList.toggle('active', v.key !== 'normal');
+  notify3D({ type: 'YUZU_VIEW', view: v.key });
+  if (v.key === 'skeleton') setYuzuLine('X-Ray Skeleton active! 149 live VRM bones + analytic IK.', 'peace');
+  else if (v.key === 'wireframe') setYuzuLine('3D Topology Wireframe active! Drag to inspect mesh.', 'spin');
+  else setYuzuLine('Back to full shaded MToon 3D render.', 'happy');
 });
 
 const btnStageCam = document.getElementById('btn-stage-cam');
@@ -623,6 +657,12 @@ function runMarketSearch(raw) {
   const q = String(raw ?? mSearchInput?.value ?? '').trim();
   lastSearchQuery = q;
   if (mSearchClear) mSearchClear.style.display = q ? 'block' : 'none';
+  if (q) {
+    if (trendingDrawer) trendingDrawer.style.display = 'none';
+    if (popularDrawer) popularDrawer.style.display = 'none';
+    btnToggleTrending?.classList.remove('active');
+    btnTogglePopular?.classList.remove('active');
+  }
   if (!q) {
     if (mSearchResults) mSearchResults.style.display = 'none';
     renderWatchlistRows();
@@ -753,12 +793,12 @@ function buildLiveDemoWalletSnap(existingDemo = null) {
   const baseHoldings = existingDemo?.holdings?.length
     ? existingDemo.holdings.map((h) => ({ ...h }))
     : [
-        { sym: 'SOL', name: 'Solana', mint: null, amount: 165.0 },
-        { sym: 'JUP', name: 'Jupiter', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', amount: 16400 },
-        { sym: 'WIF', name: 'dogwifhat', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', amount: 22500 },
-        { sym: 'BONK', name: 'Bonk', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', amount: 850000000 },
-        { sym: 'USDC', name: 'USD Coin', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', amount: 2450 },
-      ];
+      { sym: 'SOL', name: 'Solana', mint: null, amount: 165.0 },
+      { sym: 'JUP', name: 'Jupiter', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', amount: 16400 },
+      { sym: 'WIF', name: 'dogwifhat', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', amount: 22500 },
+      { sym: 'BONK', name: 'Bonk', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', amount: 850000000 },
+      { sym: 'USDC', name: 'USD Coin', mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', amount: 2450 },
+    ];
 
   const fallbacks = { SOL: 73.2, JUP: 0.245, WIF: 0.139, BONK: 0.0000022, USDC: 1.0, PENGU: 0.0095 };
   const pctFallbacks = { SOL: 2.6, JUP: 1.8, WIF: 3.2, BONK: 2.9, USDC: 0.0, PENGU: 4.1 };
@@ -780,11 +820,11 @@ function buildLiveDemoWalletSnap(existingDemo = null) {
   const recentTxs = existingDemo?.recentTxs?.length
     ? existingDemo.recentTxs
     : [
-        { signature: 'DemoSwap1JupV6RouterSolToWif99x', action: 'JUPITER SWAP · 12.0 SOL → WIF', blockTime: now - 38 * 1000, ok: true, isDemoTx: true },
-        { signature: 'DemoBuy2RaydiumPoolJupAccum88k', action: 'RAYDIUM BUY · +6,400 JUP', blockTime: now - 7 * 60 * 1000, ok: true, isDemoTx: true },
-        { signature: 'DemoClaim3MeteoraDlmmYieldSol', action: 'METEORA LP FEES · +0.84 SOL', blockTime: now - 29 * 60 * 1000, ok: true, isDemoTx: true },
-        { signature: 'DemoLimit4TakeProfitUsdcVault', action: 'LIMIT FILL · +1,200 USDC', blockTime: now - 2 * 3600 * 1000, ok: true, isDemoTx: true },
-      ];
+      { signature: 'DemoSwap1JupV6RouterSolToWif99x', action: 'JUPITER SWAP · 12.0 SOL → WIF', blockTime: now - 38 * 1000, ok: true, isDemoTx: true },
+      { signature: 'DemoBuy2RaydiumPoolJupAccum88k', action: 'RAYDIUM BUY · +6,400 JUP', blockTime: now - 7 * 60 * 1000, ok: true, isDemoTx: true },
+      { signature: 'DemoClaim3MeteoraDlmmYieldSol', action: 'METEORA LP FEES · +0.84 SOL', blockTime: now - 29 * 60 * 1000, ok: true, isDemoTx: true },
+      { signature: 'DemoLimit4TakeProfitUsdcVault', action: 'LIMIT FILL · +1,200 USDC', blockTime: now - 2 * 3600 * 1000, ok: true, isDemoTx: true },
+    ];
 
   return {
     address: 'DemoDegen7x9K2mQvSolanaPaperAccountYUZU',
@@ -996,10 +1036,9 @@ function renderWalletHoldings(snap) {
           </div>
           <span style="color:${pCol}">${sign}${Number(h.pct24h || 0).toFixed(1)}%</span>
           <b style="color:#e2e8f0">${valTxt}</b>
-          ${
-            h.sym !== 'USDC' && h.sym !== 'USDT'
-              ? `<button class="inline-btn ${tracked ? 'active' : ''}" data-wtrack-idx="${idx}" style="padding:2px 5px;font-size:8px;${tracked ? 'color:#c8ff78;border-color:rgba(200,255,120,0.45)' : ''}">${tracked ? 'ADDED' : '+ TRACK'}</button>`
-              : `<span style="width:42px"></span>`
+          ${h.sym !== 'USDC' && h.sym !== 'USDT'
+            ? `<button class="inline-btn ${tracked ? 'active' : ''}" data-wtrack-idx="${idx}" style="padding:2px 5px;font-size:8px;${tracked ? 'color:#c8ff78;border-color:rgba(200,255,120,0.45)' : ''}">${tracked ? 'ADDED' : '+ TRACK'}</button>`
+            : `<span style="width:42px"></span>`
           }
         </div>`;
       })
@@ -1355,7 +1394,33 @@ function renderWatchlistRows() {
   if (countLbl) countLbl.textContent = `WATCHLIST (${rows.length}/${currentMarket.length})`;
 
   if (!rows.length) {
-    list.innerHTML = `<div style="padding:10px 6px"><span class="hint-line">No coins match this filter yet. Click ALL or add coins via Search / HOT DEX.</span></div>`;
+    if (watchlistFilter === 'dex') {
+      list.innerHTML = `<div class="empty-filter-box"><span class="hint-line">No DEX tokens in your watchlist yet.</span><button class="inline-btn hot-btn" id="btn-empty-open-dex">+ BROWSE HOT DEX</button></div>`;
+      document.getElementById('btn-empty-open-dex')?.addEventListener('click', () => {
+        if (trendingDrawer && trendingDrawer.style.display === 'none') btnToggleTrending?.click();
+      });
+    } else if (watchlistFilter === 'bags') {
+      list.innerHTML = `<div class="empty-filter-box"><span class="hint-line">No manual/paper coin positions set yet.</span><button class="inline-btn hot-btn" id="btn-empty-paper-sol">+ DEMO BUY $100 SOL</button></div>`;
+      document.getElementById('btn-empty-paper-sol')?.addEventListener('click', async () => {
+        const sol = currentMarket.find((x) => x.sym === 'SOL') || currentMarket[0];
+        if (!sol || !(sol.price > 0)) return;
+        const id = sol.id || `cex:${sol.sym}`;
+        const qty = Number((100 / sol.price).toPrecision(5));
+        setBagRecord(id, qty, Number(sol.price.toFixed(4)), sol.sym);
+        await chrome.storage.local.set({ userBags: currentUserBags });
+        renderWatchlistRows();
+        initPortfolioEditor();
+        renderPortfolioValue();
+        setYuzuLine(`Paper-bought $100 of ${sol.sym} @ ${fmtPrice(sol.price)}!`, 'dance');
+      });
+    } else {
+      list.innerHTML = `<div class="empty-filter-box"><span class="hint-line">No coins match "${esc(watchlistFilter.toUpperCase())}" right now.</span><button class="inline-btn" id="btn-empty-show-all">SHOW ALL</button></div>`;
+      document.getElementById('btn-empty-show-all')?.addEventListener('click', () => {
+        watchlistFilter = 'all';
+        document.querySelectorAll('#watchlist-filters button[data-wfilter]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-wfilter') === 'all'));
+        renderWatchlistRows();
+      });
+    }
     return;
   }
 

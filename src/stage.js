@@ -176,7 +176,7 @@ export class CharacterStage {
         if (Number.isFinite(saved.affection)) this.affection = clamp(saved.affection, 0, 100);
         if (Number.isFinite(saved.bondLevel)) this.bondLevel = clamp(Math.floor(saved.bondLevel), 1, 5);
       }
-    } catch {}
+    } catch { }
     this.rubEnergy = 0;
     this.isPointerDown = false;
     this.talkTimer = 0;
@@ -205,7 +205,10 @@ export class CharacterStage {
     this._initScene();
     this._resize();
     this._initHearts();
+    this._initScanRing();
     this._initEvents();
+    this.cinema = null;
+    this.screenShake = 0;
     this.load(opts.modelUrl);
     this.renderer.setAnimationLoop(() => this._tick());
   }
@@ -328,195 +331,195 @@ export class CharacterStage {
 
     // 1. FULL 360° CYBER Y2K 3D ENVIRONMENT INSTALLATION (skipped in ultra-fast Chrome Extension ?mini=1 mode!)
     if (!this.isMini) {
-    const installGroup = new THREE.Group();
-    this.scene.add(installGroup);
-    const isMobile = window.innerWidth < 768;
+      const installGroup = new THREE.Group();
+      this.scene.add(installGroup);
+      const isMobile = window.innerWidth < 768;
 
-    // Subtle smoked-steel perspective floor grid fading into obsidian void
-    const grid = new THREE.GridHelper(22, isMobile ? 22 : 34, 0x222c3b, 0x0d1118);
-    grid.position.y = -0.002;
-    grid.material.transparent = true;
-    grid.material.opacity = 0.36;
-    installGroup.add(grid);
+      // Subtle smoked-steel perspective floor grid fading into obsidian void
+      const grid = new THREE.GridHelper(22, isMobile ? 22 : 34, 0x222c3b, 0x0d1118);
+      grid.position.y = -0.002;
+      grid.material.transparent = true;
+      grid.material.opacity = 0.36;
+      installGroup.add(grid);
 
-    const ribbonMat = new THREE.MeshStandardMaterial({
-      color: 0xe8f0fc,
-      metalness: 0.95,
-      roughness: 0.07,
-      transparent: true,
-      opacity: 0.88,
-      envMapIntensity: 1.8,
-    });
-    const violetGlassMat = new THREE.MeshStandardMaterial({
-      color: 0x2a3547,
-      metalness: 0.86,
-      roughness: 0.08,
-      transparent: true,
-      opacity: 0.76,
-      envMapIntensity: 1.7,
-    });
-
-    // A. 360° Flowing Iridescent Liquid-Glass Ribbons (6 sculptural waves encircling the entire 360° dome)
-    const makeRibbon = (pts) => {
-      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
-      return new THREE.TubeGeometry(curve, 56, 0.044, 10, false);
-    };
-    const baseRibbon = [
-      [-3.2, 0.25, -1.35],
-      [-2.4, 0.58, -1.78],
-      [-1.82, 0.22, -1.55],
-      [-1.52, 0.88, -1.98],
-      [-1.98, 1.56, -1.68],
-      [-1.46, 2.12, -1.88],
-      [-0.82, 2.42, -2.08],
-    ];
-    for (let k = 0; k < 3; k++) {
-      const rotY = (k * Math.PI * 2) / 3;
-      const pair = new THREE.Group();
-      pair.rotation.y = rotY;
-      for (const side of [-1, 1]) {
-        const pts = baseRibbon.map(([x, y, z]) => [x * (side === -1 ? 1 : -1), y, z]);
-        pair.add(new THREE.Mesh(makeRibbon(pts), ribbonMat));
-      }
-      installGroup.add(pair);
-    }
-
-    // B. 360° Liquid-Chrome 4-Point Y2K Stars (28 beveled 3D stars all around the 360° sky & flanks)
-    const starShape = new THREE.Shape();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      const r = i % 2 === 0 ? 1 : 0.22;
-      if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    starShape.closePath();
-    const starGeo = new THREE.ExtrudeGeometry(starShape, {
-      depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2,
-    });
-    starGeo.center();
-
-    const starMats = [chromeMat, pinkGlassMat, cyanGlassMat, chromeMat];
-    const starCount = isMobile ? 16 : 28;
-    for (let i = 0; i < starCount; i++) {
-      const angle = (i / starCount) * Math.PI * 2 + (i % 2) * 0.11;
-      const r = 2.45 + (i % 4) * 0.62;
-      const y = 0.35 + ((i * 7) % 10) * 0.28;
-      const sc = 0.065 + (i % 3) * 0.032;
-      const st = new THREE.Mesh(starGeo, starMats[i % starMats.length]);
-      st.position.set(Math.sin(angle) * r, y, -Math.cos(angle) * r);
-      st.scale.setScalar(sc);
-      st.lookAt(0, y, 0);
-      installGroup.add(st);
-      this.artObjects.push({ mesh: st, rx: 0.12 * (i % 2 ? 1 : -1), ry: 0.45 + (i % 3) * 0.15, baseY: y, phase: i * 0.9 });
-    }
-
-    // C. 360° Faceted Crystal Glass Shards & Prisms (iridescent shards floating all around 360°)
-    const shardGeo = new THREE.OctahedronGeometry(0.16, 0);
-    shardGeo.scale(0.62, 1.85, 0.52);
-    const shardMats = [pinkGlassMat, cyanGlassMat, violetGlassMat, chromeMat, ribbonMat];
-    const shardCount = isMobile ? 14 : 24;
-    for (let i = 0; i < shardCount; i++) {
-      const angle = (i / shardCount) * Math.PI * 2 + 0.18;
-      const r = 2.35 + (i % 3) * 0.78;
-      const y = 0.38 + ((i * 5) % 9) * 0.31;
-      const sc = 0.68 + (i % 4) * 0.24;
-      const sh = new THREE.Mesh(shardGeo, shardMats[i % shardMats.length]);
-      sh.position.set(Math.sin(angle) * r, y, -Math.cos(angle) * r);
-      sh.scale.setScalar(sc);
-      installGroup.add(sh);
-      this.artObjects.push({
-        mesh: sh,
-        rx: (i % 2 ? 0.28 : -0.24),
-        ry: (i % 3 ? 0.36 : -0.32),
-        baseY: y,
-        phase: i * 1.3,
+      const ribbonMat = new THREE.MeshStandardMaterial({
+        color: 0xe8f0fc,
+        metalness: 0.95,
+        roughness: 0.07,
+        transparent: true,
+        opacity: 0.88,
+        envMapIntensity: 1.8,
       });
-    }
-
-    // D. 360° Glossy Chrome & Translucent Glass Orbs (optimized 16x16 segments for 60 FPS)
-    const decoOrbGeo = new THREE.SphereGeometry(1, 16, 16);
-    const orbMats = [pinkGlassMat, chromeMat, cyanGlassMat, violetGlassMat, chromeMat];
-    const orbCount = isMobile ? 16 : 26;
-    for (let i = 0; i < orbCount; i++) {
-      const angle = (i / orbCount) * Math.PI * 2 + 0.07;
-      // Keep a clean pocket directly behind Yuzu's face so her silhouette stays crisp
-      const isCenterBack = Math.abs(Math.sin(angle)) < 0.24 && Math.cos(angle) > 0.8;
-      const r = isCenterBack ? 4.3 : 2.25 + (i % 4) * 0.68;
-      const y = 0.28 + ((i * 3) % 8) * 0.34;
-      const rad = 0.08 + (i % 4) * 0.045;
-      const sp = new THREE.Mesh(decoOrbGeo, orbMats[i % orbMats.length]);
-      sp.position.set(Math.sin(angle) * r, y, -Math.cos(angle) * r);
-      sp.scale.setScalar(rad);
-      installGroup.add(sp);
-      this.artObjects.push({
-        mesh: sp,
-        rx: 0.15,
-        ry: 0.22 * (i % 2 ? 1 : -1),
-        baseY: y,
-        phase: i * 0.75,
-      });
-    }
-
-    // E. 360° Real 3D Chrome Tribals from user's 1.blend (/models/tribals.glb)
-    // Symmetrical hero portal arch in front view + full 360° surrounding tribal sanctuary!
-    const tribalLoader = new GLTFLoader();
-    tribalLoader.load('/models/tribals.glb', (gltf) => {
-      const byName = {};
-      gltf.scene.traverse((o) => {
-        if (o.isMesh && o.geometry) {
-          const g = o.geometry.clone();
-          g.rotateX(Math.PI / 2);
-          g.computeVertexNormals();
-          byName[o.name] = g;
-        }
+      const violetGlassMat = new THREE.MeshStandardMaterial({
+        color: 0x2a3547,
+        metalness: 0.86,
+        roughness: 0.08,
+        transparent: true,
+        opacity: 0.76,
+        envMapIntensity: 1.7,
       });
 
-      const placeArchPair = (name, x, y, z, scale, spinZ, tiltY, mat = chromeMat) => {
-        const geo = byName[name];
-        if (!geo) return;
-        for (const side of [-1, 1]) {
-          const holder = new THREE.Group();
-          holder.position.set(x * side, y, z);
-          holder.rotation.y = -side * tiltY;
-          const m = new THREE.Mesh(geo, mat);
-          m.rotation.z = side * spinZ;
-          m.scale.set(side === 1 ? -scale : scale, scale, scale * 1.25);
-          holder.add(m);
-          installGroup.add(holder);
-        }
+      // A. 360° Flowing Iridescent Liquid-Glass Ribbons (6 sculptural waves encircling the entire 360° dome)
+      const makeRibbon = (pts) => {
+        const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+        return new THREE.TubeGeometry(curve, 56, 0.044, 10, false);
       };
+      const baseRibbon = [
+        [-3.2, 0.25, -1.35],
+        [-2.4, 0.58, -1.78],
+        [-1.82, 0.22, -1.55],
+        [-1.52, 0.88, -1.98],
+        [-1.98, 1.56, -1.68],
+        [-1.46, 2.12, -1.88],
+        [-0.82, 2.42, -2.08],
+      ];
+      for (let k = 0; k < 3; k++) {
+        const rotY = (k * Math.PI * 2) / 3;
+        const pair = new THREE.Group();
+        pair.rotation.y = rotY;
+        for (const side of [-1, 1]) {
+          const pts = baseRibbon.map(([x, y, z]) => [x * (side === -1 ? 1 : -1), y, z]);
+          pair.add(new THREE.Mesh(makeRibbon(pts), ribbonMat));
+        }
+        installGroup.add(pair);
+      }
 
-      // Hero bg-y2k style chrome tribal portal arch framing Yuzu cleanly
-      placeArchPair('tribal_00', 1.68, 1.98, -1.85, 1.65, -0.32, 0.24, chromeMat);
-      placeArchPair('tribal_04', 1.95, 1.24, -1.72, 1.72, 0.14, 0.30, chromeMat);
-      placeArchPair('tribal_09', 1.80, 0.48, -1.65, 1.55, 0.42, 0.26, darkChromeMat);
-      placeArchPair('tribal_03', 2.52, 1.56, -1.95, 1.38, -0.55, 0.36, chromeMat);
+      // B. 360° Liquid-Chrome 4-Point Y2K Stars (28 beveled 3D stars all around the 360° sky & flanks)
+      const starShape = new THREE.Shape();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? 1 : 0.22;
+        if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      starShape.closePath();
+      const starGeo = new THREE.ExtrudeGeometry(starShape, {
+        depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2,
+      });
+      starGeo.center();
 
-      // Full 360° surrounding tribal ring (sides, behind camera, upper dome)
-      const allNames = Object.keys(byName);
-      if (allNames.length) {
-        const ringAngles = [
-          -1.05, 1.05, -1.55, 1.55, -2.05, 2.05, -2.55, 2.55, Math.PI,
-          -1.32, 1.32, -2.30, 2.30, 2.90, -2.90,
-        ];
-        ringAngles.forEach((ang, idx) => {
-          const nm = allNames[idx % allNames.length];
-          const geo = byName[nm];
-          if (!geo) return;
-          const r = 3.25 + (idx % 3) * 0.55;
-          const y = idx >= 9 ? 2.25 + (idx % 2) * 0.45 : 0.95 + (idx % 3) * 0.42;
-          const sc = 1.45 + (idx % 3) * 0.28;
-          const holder = new THREE.Group();
-          holder.position.set(Math.sin(ang) * r, y, -Math.cos(ang) * r);
-          holder.lookAt(0, y, 0);
-          const m = new THREE.Mesh(geo, idx % 3 === 0 ? darkChromeMat : chromeMat);
-          m.rotation.z = (idx % 2 ? 0.28 : -0.28);
-          m.scale.set(sc, sc, sc * 1.2);
-          holder.add(m);
-          installGroup.add(holder);
+      const starMats = [chromeMat, pinkGlassMat, cyanGlassMat, chromeMat];
+      const starCount = isMobile ? 16 : 28;
+      for (let i = 0; i < starCount; i++) {
+        const angle = (i / starCount) * Math.PI * 2 + (i % 2) * 0.11;
+        const r = 2.45 + (i % 4) * 0.62;
+        const y = 0.35 + ((i * 7) % 10) * 0.28;
+        const sc = 0.065 + (i % 3) * 0.032;
+        const st = new THREE.Mesh(starGeo, starMats[i % starMats.length]);
+        st.position.set(Math.sin(angle) * r, y, -Math.cos(angle) * r);
+        st.scale.setScalar(sc);
+        st.lookAt(0, y, 0);
+        installGroup.add(st);
+        this.artObjects.push({ mesh: st, rx: 0.12 * (i % 2 ? 1 : -1), ry: 0.45 + (i % 3) * 0.15, baseY: y, phase: i * 0.9 });
+      }
+
+      // C. 360° Faceted Crystal Glass Shards & Prisms (iridescent shards floating all around 360°)
+      const shardGeo = new THREE.OctahedronGeometry(0.16, 0);
+      shardGeo.scale(0.62, 1.85, 0.52);
+      const shardMats = [pinkGlassMat, cyanGlassMat, violetGlassMat, chromeMat, ribbonMat];
+      const shardCount = isMobile ? 14 : 24;
+      for (let i = 0; i < shardCount; i++) {
+        const angle = (i / shardCount) * Math.PI * 2 + 0.18;
+        const r = 2.35 + (i % 3) * 0.78;
+        const y = 0.38 + ((i * 5) % 9) * 0.31;
+        const sc = 0.68 + (i % 4) * 0.24;
+        const sh = new THREE.Mesh(shardGeo, shardMats[i % shardMats.length]);
+        sh.position.set(Math.sin(angle) * r, y, -Math.cos(angle) * r);
+        sh.scale.setScalar(sc);
+        installGroup.add(sh);
+        this.artObjects.push({
+          mesh: sh,
+          rx: (i % 2 ? 0.28 : -0.24),
+          ry: (i % 3 ? 0.36 : -0.32),
+          baseY: y,
+          phase: i * 1.3,
         });
       }
-    });
+
+      // D. 360° Glossy Chrome & Translucent Glass Orbs (optimized 16x16 segments for 60 FPS)
+      const decoOrbGeo = new THREE.SphereGeometry(1, 16, 16);
+      const orbMats = [pinkGlassMat, chromeMat, cyanGlassMat, violetGlassMat, chromeMat];
+      const orbCount = isMobile ? 16 : 26;
+      for (let i = 0; i < orbCount; i++) {
+        const angle = (i / orbCount) * Math.PI * 2 + 0.07;
+        // Keep a clean pocket directly behind Yuzu's face so her silhouette stays crisp
+        const isCenterBack = Math.abs(Math.sin(angle)) < 0.24 && Math.cos(angle) > 0.8;
+        const r = isCenterBack ? 4.3 : 2.25 + (i % 4) * 0.68;
+        const y = 0.28 + ((i * 3) % 8) * 0.34;
+        const rad = 0.08 + (i % 4) * 0.045;
+        const sp = new THREE.Mesh(decoOrbGeo, orbMats[i % orbMats.length]);
+        sp.position.set(Math.sin(angle) * r, y, -Math.cos(angle) * r);
+        sp.scale.setScalar(rad);
+        installGroup.add(sp);
+        this.artObjects.push({
+          mesh: sp,
+          rx: 0.15,
+          ry: 0.22 * (i % 2 ? 1 : -1),
+          baseY: y,
+          phase: i * 0.75,
+        });
+      }
+
+      // E. 360° Real 3D Chrome Tribals from user's 1.blend (/models/tribals.glb)
+      // Symmetrical hero portal arch in front view + full 360° surrounding tribal sanctuary!
+      const tribalLoader = new GLTFLoader();
+      tribalLoader.load('/models/tribals.glb', (gltf) => {
+        const byName = {};
+        gltf.scene.traverse((o) => {
+          if (o.isMesh && o.geometry) {
+            const g = o.geometry.clone();
+            g.rotateX(Math.PI / 2);
+            g.computeVertexNormals();
+            byName[o.name] = g;
+          }
+        });
+
+        const placeArchPair = (name, x, y, z, scale, spinZ, tiltY, mat = chromeMat) => {
+          const geo = byName[name];
+          if (!geo) return;
+          for (const side of [-1, 1]) {
+            const holder = new THREE.Group();
+            holder.position.set(x * side, y, z);
+            holder.rotation.y = -side * tiltY;
+            const m = new THREE.Mesh(geo, mat);
+            m.rotation.z = side * spinZ;
+            m.scale.set(side === 1 ? -scale : scale, scale, scale * 1.25);
+            holder.add(m);
+            installGroup.add(holder);
+          }
+        };
+
+        // Hero bg-y2k style chrome tribal portal arch framing Yuzu cleanly
+        placeArchPair('tribal_00', 1.68, 1.98, -1.85, 1.65, -0.32, 0.24, chromeMat);
+        placeArchPair('tribal_04', 1.95, 1.24, -1.72, 1.72, 0.14, 0.30, chromeMat);
+        placeArchPair('tribal_09', 1.80, 0.48, -1.65, 1.55, 0.42, 0.26, darkChromeMat);
+        placeArchPair('tribal_03', 2.52, 1.56, -1.95, 1.38, -0.55, 0.36, chromeMat);
+
+        // Full 360° surrounding tribal ring (sides, behind camera, upper dome)
+        const allNames = Object.keys(byName);
+        if (allNames.length) {
+          const ringAngles = [
+            -1.05, 1.05, -1.55, 1.55, -2.05, 2.05, -2.55, 2.55, Math.PI,
+            -1.32, 1.32, -2.30, 2.30, 2.90, -2.90,
+          ];
+          ringAngles.forEach((ang, idx) => {
+            const nm = allNames[idx % allNames.length];
+            const geo = byName[nm];
+            if (!geo) return;
+            const r = 3.25 + (idx % 3) * 0.55;
+            const y = idx >= 9 ? 2.25 + (idx % 2) * 0.45 : 0.95 + (idx % 3) * 0.42;
+            const sc = 1.45 + (idx % 3) * 0.28;
+            const holder = new THREE.Group();
+            holder.position.set(Math.sin(ang) * r, y, -Math.cos(ang) * r);
+            holder.lookAt(0, y, 0);
+            const m = new THREE.Mesh(geo, idx % 3 === 0 ? darkChromeMat : chromeMat);
+            m.rotation.z = (idx % 2 ? 0.28 : -0.28);
+            m.scale.set(sc, sc, sc * 1.2);
+            holder.add(m);
+            installGroup.add(holder);
+          });
+        }
+      });
     } // end !this.isMini
 
     // Real 3D Pulsing Heartbeat Aura Ring on the podium floor (pulses on every lub-dub!)
@@ -635,6 +638,47 @@ export class CharacterStage {
       h.v.set(Math.cos(a) * sp, 0.65 + Math.random() * 0.85, Math.sin(a) * sp);
       h.life = 0.95 + Math.random() * 0.45;
     }
+  }
+
+  _initScanRing() {
+    const grp = new THREE.Group();
+    grp.visible = false;
+
+    const addMat = (color, opacity) =>
+      new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+
+    const core = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.015, 20, 96), addMat(0x72e7ff, 0.96));
+    core.rotation.x = Math.PI / 2;
+
+    const lime = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.008, 16, 96), addMat(0xc8ff65, 0.88));
+    lime.rotation.x = Math.PI / 2;
+
+    const arcPink = new THREE.Mesh(new THREE.RingGeometry(0.71, 0.748, 96, 1, 0, Math.PI * 1.35), addMat(0xff5ea8, 0.85));
+    arcPink.rotation.x = -Math.PI / 2;
+
+    const arcCyan = new THREE.Mesh(new THREE.RingGeometry(0.765, 0.785, 96, 1, Math.PI * 0.6, Math.PI * 0.92), addMat(0x72e7ff, 0.72));
+    arcCyan.rotation.x = -Math.PI / 2;
+
+    const disc = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.66, 64), addMat(0x72e7ff, 0.17));
+    disc.rotation.x = -Math.PI / 2;
+
+    const curtain = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.24, 64, 1, true), addMat(0x72e7ff, 0.13));
+    curtain.position.y = -0.12;
+
+    const light = new THREE.PointLight(0x72e7ff, 0, 2.8, 1.6);
+    light.position.set(0, 0.04, 0.48);
+
+    grp.add(core, lime, arcPink, arcCyan, disc, curtain, light);
+    this.scene.add(grp);
+    this.scanRing = grp;
+    this.scanParts = { core, lime, arcPink, arcCyan, disc, curtain, light };
   }
 
   _initEvents() {
@@ -796,7 +840,7 @@ export class CharacterStage {
         'yuzu_bond_v1',
         JSON.stringify({ patCount: this.patCount, affection: this.affection, bondLevel: this.bondLevel })
       );
-    } catch {}
+    } catch { }
     if (type !== 'pout' && type !== 'bonk') this._burstHearts(origin || new THREE.Vector3(0, 1.38, 0.14));
     const displayText = leveledUp ? `BOND LVL ${this.bondLevel} UNLOCKED ♡` : (customText || def.text);
     this.opts.onReaction?.(type, displayText, this.patCount, this.affection, this.bondLevel);
@@ -859,7 +903,7 @@ export class CharacterStage {
         const now = this.audioCtx.currentTime;
         this.danceMusicGain.gain.cancelScheduledValues(now);
         this.danceMusicGain.gain.linearRampToValueAtTime(0.0001, now + 0.18);
-      } catch {}
+      } catch { }
     }
   }
 
@@ -868,7 +912,7 @@ export class CharacterStage {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!this.audioCtx) this.audioCtx = new AC();
-    if (this.audioCtx.state === 'suspended') this.audioCtx.resume().catch(() => {});
+    if (this.audioCtx.state === 'suspended') this.audioCtx.resume().catch(() => { });
 
     const ctx = this.audioCtx;
     const master = ctx.createGain();
@@ -945,7 +989,7 @@ export class CharacterStage {
     }
 
     const cleanup = setTimeout(() => {
-      try { master.disconnect(); } catch {}
+      try { master.disconnect(); } catch { }
     }, (durationSec + 0.4) * 1000);
     this.danceMusicTimers.push(cleanup);
   }
@@ -1173,10 +1217,10 @@ export class CharacterStage {
     };
 
     const paintBaseSkin = (ctx, w, h) => {
-      const skinBase = '#f8e7e3';
-      const skinEdge = '#f2d0cc';
-      const skinBlush = 'rgba(236, 179, 179, 0.28)';
-      const skinShadow = 'rgba(210, 152, 152, 0.34)';
+      const skinBase = '#eccbc4';
+      const skinEdge = '#d8abb0';
+      const skinBlush = 'rgba(222, 148, 154, 0.34)';
+      const skinShadow = 'rgba(186, 126, 132, 0.44)';
 
       // 1. Fill transparent torso & upper-arm cutouts behind existing neck/forearm shading
       ctx.save();
@@ -1196,8 +1240,8 @@ export class CharacterStage {
         ctx.fillStyle = ag;
         ctx.fillRect(x0, 0, aw, h * 0.235);
         const blend = ctx.createLinearGradient(0, h * 0.22, 0, h * 0.255);
-        blend.addColorStop(0, 'rgba(248,231,227,0.75)');
-        blend.addColorStop(1, 'rgba(248,231,227,0)');
+        blend.addColorStop(0, 'rgba(236,203,196,0.75)');
+        blend.addColorStop(1, 'rgba(236,203,196,0)');
         ctx.fillStyle = blend;
         ctx.fillRect(x0, h * 0.22, aw, h * 0.035);
       }
@@ -1205,7 +1249,7 @@ export class CharacterStage {
       // Soft collarbone & upper chest blush shading
       const chestGrad = ctx.createRadialGradient(w * 0.5, h * 0.16, w * 0.01, w * 0.5, h * 0.16, w * 0.15);
       chestGrad.addColorStop(0, skinBlush);
-      chestGrad.addColorStop(1, 'rgba(248,231,227,0)');
+      chestGrad.addColorStop(1, 'rgba(236,203,196,0)');
       ctx.fillStyle = chestGrad;
       ctx.fillRect(w * 0.30, h * 0.09, w * 0.40, h * 0.14);
 
@@ -1214,14 +1258,14 @@ export class CharacterStage {
       ctx.fillRect(w * 0.24, h * 0.305, w * 0.52, h * 0.165);
       const waistG = ctx.createLinearGradient(w * 0.24, 0, w * 0.76, 0);
       waistG.addColorStop(0, skinEdge);
-      waistG.addColorStop(0.18, 'rgba(248,231,227,0)');
-      waistG.addColorStop(0.82, 'rgba(248,231,227,0)');
+      waistG.addColorStop(0.18, 'rgba(236,203,196,0)');
+      waistG.addColorStop(0.82, 'rgba(236,203,196,0)');
       waistG.addColorStop(1, skinEdge);
       ctx.fillStyle = waistG;
       ctx.fillRect(w * 0.24, h * 0.305, w * 0.52, h * 0.165);
       const ubShadow = ctx.createLinearGradient(0, h * 0.312, 0, h * 0.342);
       ubShadow.addColorStop(0, skinShadow);
-      ubShadow.addColorStop(1, 'rgba(248,231,227,0)');
+      ubShadow.addColorStop(1, 'rgba(236,203,196,0)');
       ctx.fillStyle = ubShadow;
       ctx.fillRect(w * 0.24, h * 0.312, w * 0.52, h * 0.030);
       ctx.fillStyle = skinShadow;
@@ -1762,6 +1806,7 @@ export class CharacterStage {
   }
 
   setCameraPreset(key) {
+    if (this.cinema) this.stopCinemaShow(true);
     const p = CAMERA_PRESETS[key];
     if (!p) return;
     this.cameraOverride = {
@@ -2263,6 +2308,169 @@ export class CharacterStage {
     this.vrm.update(dt);
   }
 
+  startCinemaShow(opts = {}) {
+    this.turntable = false;
+    this.aiBody = null;
+    this.cinema = {
+      t: 0,
+      dur: opts.dur || 9.6,
+      loop: !!opts.loop,
+      stagePhase: -1,
+      prevView: this.viewMode || 'normal',
+      onEnd: opts.onEnd || null,
+    };
+    this.excitement = Math.max(this.excitement, 0.85);
+    this.react('spin', null, '360° Cyber Sanctuary flythrough — watch my live rig scan!');
+    return this.cinema;
+  }
+
+  stopCinemaShow(restoreView = true) {
+    if (!this.cinema) return;
+    const cb = this.cinema.onEnd;
+    this.cinema = null;
+    if (this.scanRing) {
+      this.scanRing.visible = false;
+      if (this.scanParts?.light) this.scanParts.light.intensity = 0;
+    }
+    this.camera.up.set(0, 1, 0);
+    if (restoreView && this.viewMode !== 'normal') {
+      this.setViewMode('normal');
+    }
+    this.cameraOverride = {
+      pos: this.camera.position.clone(),
+      target: this.controls.target.clone(),
+    };
+    cb?.();
+  }
+
+  _updateCinema(dt) {
+    const c = this.cinema;
+    if (!c) return false;
+    c.t += dt;
+    const t = c.t;
+
+    // Cosine ease helper between keyframes
+    const ease = (a, b, x) => {
+      const u = clamp((x - a) / Math.max(0.0001, b - a), 0, 1);
+      return 0.5 - 0.5 * Math.cos(u * Math.PI);
+    };
+    const mix = (v0, v1, k) => v0 + (v1 - v0) * k;
+
+    // 4-segment spline: Back-left low crane -> Front-right sweep -> Laser scan glide -> Intimate eye-lock close-up
+    let theta, radius, camY, targetY, rollDeg;
+    if (t < 2.6) {
+      const k = ease(0, 2.6, t);
+      theta = mix(-2.22, 0.58, k);
+      radius = mix(2.78, 2.26, k);
+      camY = mix(0.68, 1.12, k);
+      targetY = mix(1.06, 1.04, k);
+      rollDeg = mix(-3.0, 2.2, k);
+    } else if (t < 5.8) {
+      const k = ease(2.6, 5.8, t);
+      theta = mix(0.58, -0.30, k);
+      radius = mix(2.26, 1.92, k);
+      camY = mix(1.12, 1.24, k);
+      targetY = mix(1.04, 1.14, k);
+      rollDeg = mix(2.2, -1.2, k);
+    } else if (t < 7.5) {
+      const k = ease(5.8, 7.5, t);
+      theta = mix(-0.30, 0.10, k);
+      radius = mix(1.92, 1.26, k);
+      camY = mix(1.24, 1.38, k);
+      targetY = mix(1.14, 1.33, k);
+      rollDeg = mix(-1.2, 0.0, k);
+    } else {
+      const k = ease(7.5, c.dur, t);
+      theta = mix(0.10, -0.05, k);
+      radius = mix(1.26, 1.18, k);
+      camY = mix(1.38, 1.39, k);
+      targetY = mix(1.33, 1.34, k);
+      rollDeg = 0;
+    }
+
+    // Choreography & Holographic X-Ray Scan triggers
+    if (t >= 1.82 && c.stagePhase < 1) {
+      c.stagePhase = 1;
+      this.reaction = { type: 'dance', time: 0, dur: 4.3 };
+      this.excitement = 0.95;
+    }
+    if (t >= 2.85 && c.stagePhase < 2) {
+      c.stagePhase = 2;
+      this.setViewMode('skeleton');
+      this.opts.onCinemaView?.('skeleton');
+    }
+    if (t >= 4.55 && c.stagePhase < 3) {
+      c.stagePhase = 3;
+      this.setViewMode('wireframe');
+      this.opts.onCinemaView?.('wireframe');
+    }
+    if (t >= 5.55 && c.stagePhase < 4) {
+      c.stagePhase = 4;
+      this.setViewMode('normal');
+      this.opts.onCinemaView?.('normal');
+      this.excitement = 1.0;
+    }
+    if (t >= 6.32 && c.stagePhase < 5) {
+      c.stagePhase = 5;
+      this.reaction = { type: 'kiss', time: 0, dur: 3.1 };
+      this._burstHearts(new THREE.Vector3(0, 1.38, 0.18));
+    }
+    if (t >= 7.15 && c.stagePhase < 6) {
+      c.stagePhase = 6;
+      this._burstHearts(new THREE.Vector3(0.04, 1.36, 0.24));
+    }
+
+    // Animate 3D Holographic Laser Scan Ring (sweeps floor y=0.02 -> head y=1.80)
+    if (this.scanRing && this.scanParts) {
+      if (t >= 2.50 && t <= 5.80) {
+        this.scanRing.visible = true;
+        const sk = ease(2.50, 5.70, t);
+        const fade = Math.min(1, (t - 2.50) / 0.25, (5.80 - t) / 0.28);
+        const y = mix(0.02, 1.80, sk);
+        this.scanRing.position.set(0, y, 0);
+        this.scanParts.arcPink.rotation.z = t * 3.4;
+        this.scanParts.arcCyan.rotation.z = -t * 2.6;
+        const pulse = 0.94 + Math.sin(t * 18) * 0.06;
+        this.scanRing.scale.set(pulse, 1, pulse);
+        this.scanParts.core.material.color.setHex(t > 4.55 ? 0xc8ff65 : 0x72e7ff);
+        this.scanParts.core.material.opacity = 0.95 * fade;
+        this.scanParts.lime.material.opacity = 0.86 * fade;
+        this.scanParts.arcPink.material.opacity = 0.84 * fade;
+        this.scanParts.arcCyan.material.opacity = 0.72 * fade;
+        this.scanParts.disc.material.opacity = 0.17 * fade;
+        this.scanParts.curtain.material.opacity = 0.14 * fade;
+        this.scanParts.light.color.setHex(t > 4.55 ? 0xc8ff65 : 0x72e7ff);
+        this.scanParts.light.intensity = 3.2 * fade;
+      } else {
+        this.scanRing.visible = false;
+        this.scanParts.light.intensity = 0;
+      }
+    }
+
+    // Lock Yuzu's VRM eyes & head directly onto the moving camera lens whenever in front hemisphere
+    if (Math.cos(theta) > -0.15) {
+      this.mouse.x = clamp(Math.sin(theta) * 1.05, -0.88, 0.88);
+      this.mouse.y = clamp((camY - 1.34) * 0.65, -0.42, 0.52);
+      this.lastMove = performance.now();
+    }
+
+    this.camera.position.set(Math.sin(theta) * radius, camY, Math.cos(theta) * radius);
+    this.controls.target.set(0, targetY, 0);
+    const rRad = THREE.MathUtils.degToRad(rollDeg);
+    this.camera.up.set(Math.sin(rRad), Math.cos(rRad), 0);
+    this.camera.lookAt(this.controls.target);
+
+    if (t >= c.dur) {
+      if (c.loop) {
+        c.t = 0;
+        c.stagePhase = -1;
+      } else {
+        this.stopCinemaShow(true);
+      }
+    }
+    return true;
+  }
+
   _tick() {
     // Pause rendering completely when browser tab is hidden to save 100% CPU/GPU
     if (document.hidden) {
@@ -2321,23 +2529,28 @@ export class CharacterStage {
       }
     }
 
+    if (this.userDragging && this.cinema) {
+      this.stopCinemaShow(true);
+    }
+    const inCinema = this._updateCinema(dt);
+
     let tx = this.mouse.x;
     let ty = this.mouse.y;
-    if (now - this.lastMove > 3500) {
+    if (!inCinema && now - this.lastMove > 3500) {
       const w = this.t * 0.4;
       tx = Math.sin(w * 1.3) * 0.5 + Math.sin(w * 3.1) * 0.12;
       ty = Math.sin(w * 0.9 + 1) * 0.2 + 0.05;
     }
     tx = clamp(tx, -0.9, 0.9);
     ty = clamp(ty, -0.6, 0.7);
-    const k = 1 - Math.exp(-dt * 5);
+    const k = 1 - Math.exp(-dt * (inCinema ? 8.5 : 5));
     this.look.x += (tx - this.look.x) * k;
     this.look.y += (ty - this.look.y) * k;
     this.hover += ((this.isHover ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 5));
 
     if (this.vrm && this.bones) this._animate(dt);
 
-    if (!this.userDragging) {
+    if (!inCinema && !this.userDragging) {
       let goalPos, goalTarget;
       if (this.cameraOverride) {
         goalPos = this.cameraOverride.pos;
@@ -2419,12 +2632,21 @@ export class CharacterStage {
           const horiz = Math.hypot(p.x, p.z);
           if (orb.hitCooldown <= 0 && horiz < 0.36 && p.y > 0.35 && p.y < 1.68) {
             orb.hitCooldown = 0.85;
+            this.orbHitCount++;
+            if (this.orbHitCount % 3 === 0) {
+              // REVENGE MECHANIC: Yuzu catches the 3rd orb, winds up, and hurls it back into your screen!
+              orb.state = 'counter_windup';
+              orb.timer = 0;
+              this.setOffended(true);
+              this.setBodyPose({ rArm: 'up', lArm: 'hip', expr: 'angry', hold: 1.5 });
+              this.opts.onOrbHit?.(this.orbHitCount, p.clone(), true);
+              continue;
+            }
             orb.vel.x = (p.x >= 0 ? 1 : -1) * (1.8 + Math.random() * 1.4);
             orb.vel.z = 2.6;
             orb.vel.y = 2.1;
-            this.orbHitCount++;
             this.surprise = 1.0;
-            this.opts.onOrbHit?.(this.orbHitCount, p.clone());
+            this.opts.onOrbHit?.(this.orbHitCount, p.clone(), false);
           }
           // Floor bounce
           if (p.y < 0.16) {
@@ -2434,6 +2656,45 @@ export class CharacterStage {
             orb.vel.z *= 0.72;
           }
           if (orb.timer > 2.3) orb.state = 'returning';
+        } else if (orb.state === 'counter_windup') {
+          orb.timer += dt;
+          const handPos = new THREE.Vector3(0.28, 1.38, 0.22);
+          orb.mesh.position.lerp(handPos, 1 - Math.exp(-dt * 22));
+          orb.mesh.rotation.x += dt * 16;
+          orb.mesh.rotation.y += dt * 14;
+          if (orb.timer >= 0.32) {
+            orb.state = 'counter_throw';
+            orb.timer = 0;
+            orb.startPos = orb.mesh.position.clone();
+            this.setBodyPose({ rArm: 'forward', lArm: 'cross', head: 'tiltR', expr: 'angry', hold: 5.0 });
+          }
+        } else if (orb.state === 'counter_throw') {
+          orb.timer += dt;
+          const dur = 0.26;
+          const u = clamp(orb.timer / dur, 0, 1);
+          const fwd = new THREE.Vector3();
+          this.camera.getWorldDirection(fwd);
+          const lensPos = this.camera.position.clone().addScaledVector(fwd, 0.36);
+          orb.mesh.position.lerpVectors(orb.startPos, lensPos, u * u);
+          orb.mesh.scale.setScalar(1 + u * 0.35);
+          orb.mesh.rotation.x += dt * 24;
+          orb.mesh.rotation.y += dt * 18;
+          if (u >= 1) {
+            orb.mesh.scale.setScalar(1);
+            orb.state = 'smash_drop';
+            orb.timer = 0;
+            orb.vel.set(0.32, -3.4, -0.9);
+            this.screenShake = 0.58;
+            this.aiBody = null;
+            this.reaction = { type: 'pout', time: 0, dur: 5.5 };
+            this.opts.onScreenSmash?.();
+          }
+        } else if (orb.state === 'smash_drop') {
+          orb.timer += dt;
+          orb.vel.y -= 7.5 * dt;
+          orb.mesh.position.addScaledVector(orb.vel, dt);
+          orb.mesh.rotation.x += dt * 9;
+          if (orb.timer > 0.65) orb.state = 'returning';
         } else if (orb.state === 'returning') {
           orb.mesh.position.lerp(orb.home, 1 - Math.exp(-dt * 4.5));
           if (orb.mesh.position.distanceTo(orb.home) < 0.025) {
@@ -2444,8 +2705,20 @@ export class CharacterStage {
       }
     }
 
-    this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    if (!inCinema) this.controls.update();
+    if (this.screenShake > 0) {
+      this.screenShake = Math.max(0, this.screenShake - dt);
+      const amp = (this.screenShake / 0.58) * 0.065;
+      const sx = Math.sin(this.t * 95) * amp;
+      const sy = Math.cos(this.t * 113) * amp * 0.85;
+      this.camera.position.x += sx;
+      this.camera.position.y += sy;
+      this.renderer.render(this.scene, this.camera);
+      this.camera.position.x -= sx;
+      this.camera.position.y -= sy;
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
 
     if (this.opts.onFrame) {
       const offset = _a.subVectors(this.camera.position, this.controls.target);

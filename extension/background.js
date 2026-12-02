@@ -591,44 +591,63 @@ async function fetchReadOnlyWallet(rawAddr) {
     });
   }
 
-  // Enrich SPL token mints via DexScreener + Stablecoin recognition
+  // Enrich SPL token mints via DexScreener + Stablecoin / Wrapped SOL recognition
   const STABLES = {
-    EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: { sym: 'USDC', name: 'USD Coin', price: 1 },
-    Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: { sym: 'USDT', name: 'Tether USD', price: 1 },
+    EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: { sym: 'USDC', name: 'USD Coin', price: 1, pct: 0 },
+    Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: { sym: 'USDT', name: 'Tether USD', price: 1, pct: 0 },
+    So11111111111111111111111111111111111111112: {
+      sym: 'WSOL',
+      name: 'Wrapped SOL',
+      price: solPrice,
+      pct: Number((st.market || []).find((m) => m.sym === 'SOL')?.pct || 0),
+    },
   };
 
   const dexMints = [];
   for (const t of rawTokens) {
     if (STABLES[t.mint]) {
-      holdings.push({
-        sym: STABLES[t.mint].sym,
-        name: STABLES[t.mint].name,
-        mint: t.mint,
-        amount: t.amount,
-        priceUsd: 1,
-        valueUsd: t.amount,
-        pct24h: 0,
-      });
+      const meta = STABLES[t.mint];
+      const val = t.amount * meta.price;
+      if (val >= 0.05) {
+        holdings.push({
+          sym: meta.sym,
+          name: meta.name,
+          mint: t.mint,
+          amount: t.amount,
+          priceUsd: meta.price,
+          valueUsd: val,
+          pct24h: meta.pct,
+        });
+      }
     } else {
       dexMints.push(t);
     }
   }
 
   if (dexMints.length) {
-    const mintSlice = dexMints.slice(0, 24);
-    const j = await fetchJson(
-      `https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(mintSlice.map((x) => x.mint).join(','))}`,
-      5000
+    const chunks = [];
+    for (let i = 0; i < Math.min(dexMints.length, 75); i += 25) {
+      chunks.push(dexMints.slice(i, i + 25));
+    }
+    const chunkResps = await Promise.all(
+      chunks.map((ch) =>
+        fetchJson(
+          `https://api.dexscreener.com/latest/dex/tokens/${ch.map((x) => x.mint).join(',')}`,
+          5200
+        )
+      )
     );
-    const pairs = Array.isArray(j?.pairs) ? j.pairs : [];
-    for (const item of mintSlice) {
+    const pairs = chunkResps.flatMap((r) => (Array.isArray(r?.pairs) ? r.pairs : []));
+    for (const item of dexMints.slice(0, 75)) {
       const best = pairs
         .filter((p) => (p.baseToken?.address || '').toLowerCase() === item.mint.toLowerCase())
         .sort((a, b) => (Number(b.liquidity?.usd) || 0) - (Number(a.liquidity?.usd) || 0))[0];
       if (!best) continue;
+      const liq = Number(best.liquidity?.usd || 0);
+      if (liq < 1000) continue; // skip illiquid fake spam airdrops
       const pr = parseFloat(best.priceUsd || 0);
       const val = item.amount * pr;
-      if (val < 0.05) continue; // hide dust / spam air-drops worth < $0.05
+      if (val < 0.1) continue;
       holdings.push({
         sym: String(best.baseToken?.symbol || 'SPL').replace(/^\$+/, '').toUpperCase(),
         name: best.baseToken?.name || 'SPL Token',
@@ -645,14 +664,18 @@ async function fetchReadOnlyWallet(rawAddr) {
   holdings.sort((a, b) => b.valueUsd - a.valueUsd);
   const totalUsd = holdings.reduce((s, h) => s + h.valueUsd, 0);
 
-  const rawSigs = Array.isArray(sigsResp?.result) ? sigsResp.result : [];
+  const rawSigs = Array.isArray(sigsResp?.result) && sigsResp.result.length
+    ? sigsResp.result
+    : Array.isArray(proxyData?.recentTxs)
+      ? proxyData.recentTxs
+      : [];
   const recentTxs = rawSigs.slice(0, 12).map((s) => ({
     signature: s.signature,
     slot: s.slot || 0,
-    blockTime: s.blockTime ? s.blockTime * 1000 : null,
-    ok: !s.err,
+    blockTime: s.blockTime ? (s.blockTime > 1e11 ? s.blockTime : s.blockTime * 1000) : null,
+    ok: s.ok !== undefined ? !!s.ok : !s.err,
     memo: s.memo ? String(s.memo).slice(0, 48) : null,
-    solscanUrl: `https://solscan.io/tx/${s.signature}`,
+    solscanUrl: s.solscanUrl || `https://solscan.io/tx/${s.signature}`,
   }));
 
   const walletSnap = {
@@ -704,8 +727,11 @@ async function fetchTrendingDexRunners(force = false) {
       .sort((a, b) => (Number(b.liquidity?.usd) || 0) - (Number(a.liquidity?.usd) || 0))[0];
     if (!best) continue;
     const liq = Number(best.liquidity?.usd || 0);
+    const vol = Number(best.volume?.h24 || 0);
+    const pct = Number(best.priceChange?.h24 || 0);
     const price = parseFloat(best.priceUsd || 0);
-    if (!(price > 0) || liq < 4000) continue;
+    // Filter out rugged/dead dumps (-90%) and illiquid pools so HOT DEX only shows healthy active runners
+    if (!(price > 0) || liq < 10000 || vol < 10000 || pct <= -38) continue;
     const sym = String(best.baseToken?.symbol || 'TOKEN').replace(/^\$+/, '').toUpperCase();
     out.push({
       id: `dex:${best.chainId || pInfo.chainId}:${pInfo.addr}`,

@@ -30,7 +30,7 @@ const stage = new CharacterStage(document.getElementById('stage-fixed'), {
     loader.classList.add('hidden');
     if (isMini) {
       stage.setCameraPreset('mini');
-      try { window.parent?.postMessage({ type: 'YUZU_MINI_READY' }, '*'); } catch {}
+      try { window.parent?.postMessage({ type: 'YUZU_MINI_READY' }, '*'); } catch { }
     }
   },
   onError: (e) => {
@@ -44,11 +44,29 @@ const stage = new CharacterStage(document.getElementById('stage-fixed'), {
       clearTimeout(speechTimer);
       speechTimer = setTimeout(() => speech.classList.remove('show'), 3200);
       hud?.onPat(patCount, affection, bondLevel, type);
+    } else {
+      try {
+        window.parent?.postMessage(
+          {
+            type: 'YUZU_MINI_REACTION',
+            reaction: type,
+            text,
+            patCount,
+            affection,
+            bondLevel,
+            bpm: Math.round(stage.bpm || 92),
+          },
+          '*'
+        );
+      } catch {}
     }
   },
-  onOrbHit: (hitCount, pos) => !isMini && hud?.onOrbHit?.(hitCount, pos),
+  onOrbHit: (hitCount, pos, isCounter) => !isMini && hud?.onOrbHit?.(hitCount, pos, isCounter),
+  onScreenSmash: () => !isMini && hud?.onScreenSmash?.(),
   onFrame: (state) => !isMini && hud?.onFrame(state),
 });
+
+window.__yuzuStage = stage;
 
 if (isMini) {
   // Listen to Chrome Extension popup messages for live 3D lip-sync, poses, camera & outfits!
@@ -64,6 +82,8 @@ if (isMini) {
       stage.setCameraPreset(d.cam);
     } else if (d.type === 'YUZU_OUTFIT' && d.outfit) {
       stage.setOutfitMode(d.outfit);
+    } else if (d.type === 'YUZU_VIEW' && d.view) {
+      stage.setViewMode(d.view);
     }
   });
 } else {
