@@ -677,8 +677,9 @@ function runMarketSearch(raw) {
   }
 
   chrome.runtime.sendMessage({ type: 'SEARCH_CRYPTO', query: q }, (res) => {
+    const err = chrome.runtime.lastError;
     if (lastSearchQuery !== q) return;
-    if (chrome.runtime.lastError || !res?.ok) {
+    if (err || !res?.ok) {
       if (mSearchResults) mSearchResults.innerHTML = `<span class="hint-line">Search temporarily unavailable.</span>`;
       return;
     }
@@ -1204,12 +1205,30 @@ document.querySelectorAll('button[data-whale-addr]').forEach((btn) => {
 document.getElementById('btn-detect-tab-wallet')?.addEventListener('click', () => {
   try {
     chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
+      void chrome.runtime.lastError;
       const tab = tabs?.[0];
-      if (!tab?.id || /^chrome:|^edge:|^about:/i.test(tab.url || '')) {
+      const url = tab?.url || '';
+      const isRestrictedUrl =
+        url && (!/^https?:\/\//i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url));
+      if (!tab?.id || isRestrictedUrl) {
+        setYuzuLine('Opening Yuzu Web 3D — connect Phantom or Solflare there to auto-sync!', 'peace');
         chrome.tabs.create({ url: 'https://yuzuha-simulator.vercel.app' });
         return;
       }
       chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_CONTEXT' }, (ctx) => {
+        const sendErr = chrome.runtime.lastError;
+        if (sendErr) {
+          // Tab was opened before extension reload or is a browser page — check URL directly or open Web 3D
+          const urlMatch = url.match(/\/(?:account|address|profile)\/([1-9A-HJ-NP-Za-km-z]{32,44})/);
+          if (urlMatch?.[1]) {
+            if (walletAddrInput) walletAddrInput.value = urlMatch[1];
+            triggerWalletSync(urlMatch[1]);
+            return;
+          }
+          setYuzuLine('Opening Yuzu Web 3D — connect Phantom or Solflare there to auto-sync!', 'peace');
+          chrome.tabs.create({ url: 'https://yuzuha-simulator.vercel.app' });
+          return;
+        }
         const found = ctx?.detectedWallet || (ctx?.detectedCAs || [])[0] || '';
         if (found && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(found)) {
           if (walletAddrInput) walletAddrInput.value = found;
@@ -2051,6 +2070,7 @@ async function renderScanCard(token) {
     );
     if (existing) {
       chrome.runtime.sendMessage({ type: 'WATCHLIST_MUTATE', action: 'remove', id: existing.id }, (resp) => {
+        if (chrome.runtime.lastError) return;
         if (resp?.market) renderPulse(resp.market, resp.source, resp.updatedAt, resp.fearGreed, resp.solNetwork, resp.badgeSym);
         renderScanCard(token);
         setYuzuLine(`Removed ${token.symbol} from Market watchlist.`, 'shy');
@@ -2066,6 +2086,7 @@ async function renderScanCard(token) {
         pairUrl: token.pairUrl,
       };
       chrome.runtime.sendMessage({ type: 'WATCHLIST_MUTATE', action: 'add', coin }, (resp) => {
+        if (chrome.runtime.lastError) return;
         if (resp?.market) renderPulse(resp.market, resp.source, resp.updatedAt, resp.fearGreed, resp.solNetwork, resp.badgeSym);
         renderScanCard(token);
         setYuzuLine(`Added ${token.symbol} to your live Market watchlist.`, 'dance');
@@ -2146,10 +2167,15 @@ document.getElementById('scan-input')?.addEventListener('keydown', (e) => {
 function probeActiveTabContext() {
   try {
     chrome.tabs?.query({ active: true, currentWindow: true }, (tabs) => {
+      void chrome.runtime.lastError;
       const tab = tabs?.[0];
-      if (!tab?.id || /^chrome:|^edge:|^about:/i.test(tab.url || '')) return;
+      const url = tab?.url || '';
+      const isRestrictedUrl =
+        url && (!/^https?:\/\//i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url));
+      if (!tab?.id || isRestrictedUrl) return;
       chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_CONTEXT' }, (ctx) => {
-        if (chrome.runtime.lastError || !ctx?.ok) return;
+        const sendErr = chrome.runtime.lastError;
+        if (sendErr || !ctx?.ok) return;
         const items = [
           ...(ctx.detectedCAs || []).map((ca) => ({ label: shortCA(ca), q: ca })),
           ...(ctx.detectedTickers || []).slice(0, 4).map((t) => ({ label: t, q: t })),
@@ -2308,11 +2334,13 @@ document.getElementById('btn-focus-toggle')?.addEventListener('click', async () 
   const { focusState } = await chrome.storage.local.get('focusState');
   if (focusState?.active && focusState.endsAt > Date.now()) {
     chrome.runtime.sendMessage({ type: 'FOCUS_STOP' }, () => {
+      void chrome.runtime.lastError;
       renderFocusAndWebStats();
       setYuzuLine('Session stopped. Ready when you want to resume.', 'shy');
     });
   } else {
     chrome.runtime.sendMessage({ type: 'FOCUS_START', minutes: selectedFocusMin, mode: selectedFocusMode }, () => {
+      void chrome.runtime.lastError;
       renderFocusAndWebStats();
       setYuzuLine(
         selectedFocusMode === 'break'

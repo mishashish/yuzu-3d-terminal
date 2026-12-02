@@ -857,6 +857,7 @@ async function maybeNotifyMoversAndTargets(market) {
 function ensureAlarm() {
   try {
     chrome.alarms.get('yuzuMarketPoll', (existing) => {
+      void chrome.runtime.lastError;
       if (!existing) chrome.alarms.create('yuzuMarketPoll', { periodInMinutes: 1 });
     });
   } catch { }
@@ -1315,11 +1316,15 @@ async function stopFocusTimer(completed = false) {
 function setupContextMenus() {
   try {
     chrome.contextMenus.removeAll(() => {
-      chrome.contextMenus.create({
-        id: 'yuzu-scan-selection',
-        title: 'Scan "%s" in $YUZU Scanner',
-        contexts: ['selection'],
-      });
+      void chrome.runtime.lastError;
+      chrome.contextMenus.create(
+        {
+          id: 'yuzu-scan-selection',
+          title: 'Scan "%s" in $YUZU Scanner',
+          contexts: ['selection'],
+        },
+        () => void chrome.runtime.lastError
+      );
     });
   } catch { }
 }

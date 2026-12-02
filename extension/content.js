@@ -225,12 +225,12 @@
       if (ev.source !== window) return;
       const addr = ev.data?.type === 'YUZU_EXT_WALLET_SYNC' ? String(ev.data.address || '').trim() : '';
       if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr)) {
-        chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: addr }, () => { });
+        chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: addr }, () => void chrome.runtime.lastError);
       }
     });
     const initAddr = document.documentElement?.dataset?.yuzuWallet || '';
     if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(initAddr)) {
-      chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: initAddr }, () => { });
+      chrome.runtime.sendMessage({ type: 'TRACK_WALLET', address: initAddr }, () => void chrome.runtime.lastError);
     }
     return;
   }
@@ -309,7 +309,7 @@
       pill.querySelector('button[data-act="audit"]')?.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        chrome.runtime.sendMessage({ type: 'OPEN_SCAN_SIDEPANEL', ca: m.address });
+        chrome.runtime.sendMessage({ type: 'OPEN_SCAN_SIDEPANEL', ca: m.address }, () => void chrome.runtime.lastError);
         // Also populate floating drawer right on page if mounted!
         expanded = true;
         if (drawer) drawer.style.display = 'block';
