@@ -15,7 +15,13 @@ if (!preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $address)) {
     exit;
 }
 
+$localKeysFile = dirname(__DIR__, 2) . '/secret-keys.php';
+if (is_file($localKeysFile)) {
+    @include_once $localKeysFile;
+}
+
 $rpcs = array_values(array_filter([
+    defined('HELIUS_RPC_URL') ? constant('HELIUS_RPC_URL') : null,
     getenv('VITE_SOLANA_RPC') ?: null,
     'https://solana-rpc.publicnode.com',
     'https://api.mainnet-beta.solana.com',

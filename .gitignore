@@ -3,6 +3,7 @@ dist/
 .vercel/
 .env
 .env.local
+secret-keys.php
 .DS_Store
 
 # Exclude unused legacy 3D assets from git & Vercel bundle (keeps only active darkness_shibu.vrm & tribals.glb)
@@ -11,3 +12,5 @@ public/models/alicia.vrm
 public/models/avatar_a.vrm
 public/models/character.vrm
 public/bg-y2k.jpg
+
+.vercel

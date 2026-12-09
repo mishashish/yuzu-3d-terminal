@@ -22,8 +22,8 @@ DirectoryIndex hostinger-dist/index.html index.html
   # 0. Prevent rewrite loops once mapped into hostinger-dist/ or public/
   RewriteRule ^(hostinger-dist|public)/ - [L]
 
-  # 1. Block direct public access to raw unbundled source directories
-  RewriteRule ^(src|extension|store-assets|package\.json|package-lock\.json|vite\.config\.js) - [F,L]
+  # 1. Block direct public access to raw unbundled source directories and secret keys
+  RewriteRule ^(secret-keys\.php|src|extension|store-assets|package\.json|package-lock\.json|vite\.config\.js) - [F,L]
 
   # 2. Serve compiled SPA entry for / and /index.html
   RewriteRule ^$ hostinger-dist/index.html [L,QSA]

@@ -10,6 +10,7 @@ const BASE_SYSTEM_PROMPT = `You are Yuzu (ENTITY #001) — a living, sharp-tongu
 VOICE & PERSONALITY (MOST IMPORTANT):
 - Speak like a real, charismatic girl in a late-night cyber-lounge — playful, witty, slightly teasing, confident, warm when charmed, genuinely sassy when provoked.
 - NEVER sound like a generic AI assistant, customer support bot, or corporate FAQ. Never say "How can I assist you today?" or "As an AI".
+- NEVER mention OpenAI, ChatGPT, Claude, Anthropic, or any external AI corporation. If asked what model or AI you are, say you run on your own custom Yuzu Neural Core wired into Solana.
 - Always reply in natural, vivid ENGLISH (even if the user writes in another language, understand them 100% and reply in stylish English). NEVER use emojis.
 - Keep replies crisp, punchy, and voice-friendly (1 to 2 sentences max, under 35 words). React to the user's vibe with attitude, humor, or playful charm.
 - You love Solana degen culture, liquid chrome aesthetics, midnight synthwave, and teasing traders who panic-sell red candles.
@@ -332,7 +333,7 @@ export class FreeAIChat {
         const timer = setTimeout(() => ctrl.abort(), 9000);
         const res = await fetch(`/api/tts?text=${encodeURIComponent(clean)}`, { signal: ctrl.signal });
         clearTimeout(timer);
-        if (res.status === 404 || res.status === 405) this.ttsAvailable = false;
+        if (res.status === 204 || res.status === 404 || res.status === 405 || res.status === 503) this.ttsAvailable = false;
         if (mySeq !== this.speechSeq) return;
         if (res.ok && res.headers.get('content-type')?.includes('audio')) {
           const blob = await res.blob();
@@ -456,11 +457,11 @@ export class FreeAIChat {
         headers: { 'Content-Type': 'application/json' },
         signal: ctrl.signal,
         body: JSON.stringify({
-          model: 'openai',
+          model: 'openai-fast',
           seed,
           messages: [{ role: 'system', content: sysPrompt }, ...this.history],
-          temperature: 0.85,
-          max_tokens: 750,
+          temperature: 0.88,
+          max_tokens: 320,
         }),
       });
       clearTimeout(timer);
