@@ -227,7 +227,7 @@ window.addEventListener('message', (e) => {
 
 function boot3DFrameIfNeeded() {
   if (stageVisible && yuzuFrame && !yuzuFrame.getAttribute('src')) {
-    yuzuFrame.src = 'https://yuzuha-simulator.vercel.app/?mini=1';
+    yuzuFrame.src = 'https://yuzuai.site/?mini=1';
   }
 }
 
@@ -677,9 +677,8 @@ function runMarketSearch(raw) {
   }
 
   chrome.runtime.sendMessage({ type: 'SEARCH_CRYPTO', query: q }, (res) => {
-    const err = chrome.runtime.lastError;
     if (lastSearchQuery !== q) return;
-    if (err || !res?.ok) {
+    if (chrome.runtime.lastError || !res?.ok) {
       if (mSearchResults) mSearchResults.innerHTML = `<span class="hint-line">Search temporarily unavailable.</span>`;
       return;
     }
@@ -1212,7 +1211,7 @@ document.getElementById('btn-detect-tab-wallet')?.addEventListener('click', () =
         url && (!/^https?:\/\//i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url));
       if (!tab?.id || isRestrictedUrl) {
         setYuzuLine('Opening Yuzu Web 3D — connect Phantom or Solflare there to auto-sync!', 'peace');
-        chrome.tabs.create({ url: 'https://yuzuha-simulator.vercel.app' });
+        chrome.tabs.create({ url: 'https://yuzuai.site' });
         return;
       }
       chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_CONTEXT' }, (ctx) => {
@@ -1226,7 +1225,7 @@ document.getElementById('btn-detect-tab-wallet')?.addEventListener('click', () =
             return;
           }
           setYuzuLine('Opening Yuzu Web 3D — connect Phantom or Solflare there to auto-sync!', 'peace');
-          chrome.tabs.create({ url: 'https://yuzuha-simulator.vercel.app' });
+          chrome.tabs.create({ url: 'https://yuzuai.site' });
           return;
         }
         const found = ctx?.detectedWallet || (ctx?.detectedCAs || [])[0] || '';
@@ -1235,7 +1234,7 @@ document.getElementById('btn-detect-tab-wallet')?.addEventListener('click', () =
           triggerWalletSync(found);
         } else {
           setYuzuLine('Connect Phantom/Solflare on Yuzu Web 3D — opening tab to link automatically!', 'peace');
-          chrome.tabs.create({ url: 'https://yuzuha-simulator.vercel.app' });
+          chrome.tabs.create({ url: 'https://yuzuai.site' });
         }
       });
     });
@@ -2170,12 +2169,9 @@ function probeActiveTabContext() {
       void chrome.runtime.lastError;
       const tab = tabs?.[0];
       const url = tab?.url || '';
-      const isRestrictedUrl =
-        url && (!/^https?:\/\//i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url));
-      if (!tab?.id || isRestrictedUrl) return;
+      if (!tab?.id || !/^https?:\/\//i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url)) return;
       chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_CONTEXT' }, (ctx) => {
-        const sendErr = chrome.runtime.lastError;
-        if (sendErr || !ctx?.ok) return;
+        if (chrome.runtime.lastError || !ctx?.ok) return;
         const items = [
           ...(ctx.detectedCAs || []).map((ca) => ({ label: shortCA(ca), q: ca })),
           ...(ctx.detectedTickers || []).slice(0, 4).map((t) => ({ label: t, q: t })),

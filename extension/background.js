@@ -546,7 +546,9 @@ async function fetchReadOnlyWallet(rawAddr) {
 
   // 1. Fetch SOL + SPL accounts + live on-chain TX signatures in parallel
   const [proxyData, directBal, sigsResp, st] = await Promise.all([
-    fetchJson(`https://yuzuha-simulator.vercel.app/api/wallet?address=${encodeURIComponent(address)}`, 6500),
+    fetchJson(`https://yuzuai.site/api/wallet?address=${encodeURIComponent(address)}`, 6000).then((d) =>
+      d?.ok ? d : fetchJson(`https://yuzuha-simulator.vercel.app/api/wallet?address=${encodeURIComponent(address)}`, 6000)
+    ),
     fetchJson('https://solana-rpc.publicnode.com', 4200, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -857,7 +859,6 @@ async function maybeNotifyMoversAndTargets(market) {
 function ensureAlarm() {
   try {
     chrome.alarms.get('yuzuMarketPoll', (existing) => {
-      void chrome.runtime.lastError;
       if (!existing) chrome.alarms.create('yuzuMarketPoll', { periodInMinutes: 1 });
     });
   } catch { }

@@ -2,7 +2,7 @@
   if (window.top !== window || !chrome?.runtime?.id || !document.body) return;
 
   const currentHost = location.hostname.toLowerCase().replace(/^www\./, '');
-  const isYuzuTerminal = /yuzuha-simulator\.vercel\.app$/i.test(currentHost);
+  const isYuzuTerminal = /(?:^|\.)yuzuai\.site$|yuzuha-simulator\.vercel\.app$/i.test(currentHost);
 
   // =========================================================================
   // 1. ANTI-DRAINER & TYPOSQUAT PHISHING SHIELD (100% LOCAL, ZERO LATENCY)
