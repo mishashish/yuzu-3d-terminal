@@ -1,0 +1,46 @@
+DirectoryIndex hostinger-dist/index.html index.html
+
+<IfModule mod_headers.c>
+  # Allow embedding ?mini=1 inside the $YUZU Chrome Extension popup & Side Panel
+  Header always unset X-Frame-Options
+  Header set Access-Control-Allow-Origin "*"
+  Header set Access-Control-Allow-Methods "GET, POST, OPTIONS"
+  Header set Access-Control-Allow-Headers "Content-Type, Authorization"
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType model/gltf-binary .glb .vrm
+  AddType application/javascript .js .mjs
+  AddType application/json .json
+  AddType application/wasm .wasm
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # 0. Prevent rewrite loops once mapped into hostinger-dist/ or public/
+  RewriteRule ^(hostinger-dist|public)/ - [L]
+
+  # 1. Block direct public access to raw unbundled source directories
+  RewriteRule ^(src|extension|store-assets|package\.json|package-lock\.json|vite\.config\.js) - [F,L]
+
+  # 2. Serve compiled SPA entry for / and /index.html
+  RewriteRule ^$ hostinger-dist/index.html [L,QSA]
+  RewriteRule ^index\.html$ hostinger-dist/index.html [L,QSA]
+
+  # 3. Route /api/* endpoints to native PHP 8 handlers on Hostinger
+  RewriteRule ^api/(chat|crypto|wallet|tts)/?$ hostinger-dist/api/$1.php [L,QSA]
+
+  # 4. Route compiled Vite JS/CSS chunks /assets/* to hostinger-dist/assets/*
+  RewriteRule ^assets/(.*)$ hostinger-dist/assets/$1 [L]
+
+  # 5. Route static public files (/models/*, /yuzu-logo.*, /favicon.png, /yuzu-chrome-extension.zip, /privacy.html, etc.) to public/*
+  RewriteCond %{DOCUMENT_ROOT}/public/$1 -f
+  RewriteRule ^(.+)$ public/$1 [L,QSA]
+
+  # 6. SPA fallback
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ hostinger-dist/index.html [L,QSA]
+</IfModule>
