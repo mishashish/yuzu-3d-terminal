@@ -30,7 +30,7 @@ DirectoryIndex hostinger-dist/index.html index.html
   RewriteRule ^index\.html$ hostinger-dist/index.html [L,QSA]
 
   # 3. Route /api/* endpoints to native PHP 8 handlers on Hostinger
-  RewriteRule ^api/(chat|crypto|wallet|tts|set-key)/?$ hostinger-dist/api/$1.php [L,QSA]
+  RewriteRule ^api/(chat|crypto|wallet|tts)/?$ hostinger-dist/api/$1.php [L,QSA]
 
   # 4. Route compiled Vite JS/CSS chunks /assets/* to hostinger-dist/assets/*
   RewriteRule ^assets/(.*)$ hostinger-dist/assets/$1 [L]
