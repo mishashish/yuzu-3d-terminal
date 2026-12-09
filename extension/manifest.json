@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "$YUZU — 3D AI Companion & Solana Terminal",
-  "version": "2.7.3",
+  "version": "2.7.4",
   "description": "3D Yuzu companion with live Solana wallet & TX activity tracker, Demo paper trading, HOT DEX runners, anti-rug scanner & X badges.",
   "icons": {
     "16": "icons/icon16.png",

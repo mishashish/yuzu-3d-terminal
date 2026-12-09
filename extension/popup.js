@@ -244,7 +244,7 @@ function applyStageVisibility(visible) {
 
 btnToggle3D?.addEventListener('click', () => {
   applyStageVisibility(!stageVisible);
-  chrome.storage.local.set({ yuzuStageSizeV2: stageVisible ? 'large' : 'compact' });
+  chrome.storage.local.set({ yuzuStageSizeV3: stageVisible ? 'large' : 'compact' });
 });
 
 document.querySelectorAll('.stage-chip[data-pose]').forEach((btn) => {
@@ -677,8 +677,9 @@ function runMarketSearch(raw) {
   }
 
   chrome.runtime.sendMessage({ type: 'SEARCH_CRYPTO', query: q }, (res) => {
+    const err = chrome.runtime.lastError;
     if (lastSearchQuery !== q) return;
-    if (chrome.runtime.lastError || !res?.ok) {
+    if (err || !res?.ok) {
       if (mSearchResults) mSearchResults.innerHTML = `<span class="hint-line">Search temporarily unavailable.</span>`;
       return;
     }
@@ -2169,9 +2170,12 @@ function probeActiveTabContext() {
       void chrome.runtime.lastError;
       const tab = tabs?.[0];
       const url = tab?.url || '';
-      if (!tab?.id || !/^https?:\/\//i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url)) return;
+      const isRestrictedUrl =
+        url && (!/^https?:\/\//i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url));
+      if (!tab?.id || isRestrictedUrl) return;
       chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_CONTEXT' }, (ctx) => {
-        if (chrome.runtime.lastError || !ctx?.ok) return;
+        const sendErr = chrome.runtime.lastError;
+        if (sendErr || !ctx?.ok) return;
         const items = [
           ...(ctx.detectedCAs || []).map((ca) => ({ label: shortCA(ca), q: ca })),
           ...(ctx.detectedTickers || []).slice(0, 4).map((t) => ({ label: t, q: t })),
@@ -2542,7 +2546,7 @@ chrome.storage.local
     'trackedWalletSnap',
     'trackedWalletAddr',
     'lastScan',
-    'yuzuStageSizeV2',
+    'yuzuStageSizeV3',
     'yuzuMiniCam',
     'yuzuMiniOutfit',
     'alphaNotes',
@@ -2586,7 +2590,7 @@ chrome.storage.local
       btnStageOutfit.textContent = OUTFIT_MODES[0].label;
     }
 
-    applyStageVisibility(st.yuzuStageSizeV2 !== 'compact');
+    applyStageVisibility(st.yuzuStageSizeV3 !== 'compact');
 
     if (alphaNotesEl && st.alphaNotes) alphaNotesEl.value = st.alphaNotes;
     if (st.market?.length) {

@@ -1,32 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-
-<head>
-  <meta charset="UTF-8" />
-  <title>$YUZU Terminal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
-    rel="stylesheet" />
-  <link rel="stylesheet" href="popup.css" />
-</head>
-
-<body>
-  <header class="head">
-    <div class="brand">
-      <span class="dot" id="status-dot"></span>
-      <span class="brand-name">$YUZU</span>
-      <span class="ver-pill">v2.6</span>
-    </div>
-    <div class="head-right">
-      <span class="tag" id="feed-meta">SYNCING</span>
-      <button class="hdr-btn" id="btn-open-sidepanel" title="Open full height in Chrome Side Panel">PANEL</button>
-      <button class="hdr-btn active" id="btn-toggle-3d" title="Show or hide 3D Yuzu stage">3D ON</button>
-      <a class="hdr-btn link" href="https://yuzuha-simulator.vercel.app" target="_blank" rel="noopener">WEB 3D</a>
-    </div>
-  </header>
-
   <head>
     <meta charset="UTF-8" />
     <title>$YUZU Terminal</title>
@@ -34,7 +7,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
-      rel="stylesheet" />
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
@@ -55,167 +29,170 @@
       </div>
     </header>
 
-  <div class="stage-hud stage-hud-left">
-    <button class="stage-chip" data-pose="headpat" title="Pet Yuzu">PET</button>
-    <button class="stage-chip" data-pose="wave" title="Wave">WAVE</button>
-    <button class="stage-chip" data-pose="dance" title="Dance">DANCE</button>
-  </div>
-
-  <div class="stage-hud stage-hud-right">
-    <button class="stage-chip" id="btn-stage-cam" title="Switch 3D camera zoom">CAM: CLOSE</button>
-    <button class="stage-chip" id="btn-stage-outfit" title="Switch Yuzu outfit style">OUTFIT</button>
-    <button class="stage-chip accent" id="btn-speak" title="Voice live market brief">SPEAK</button>
-  </div>
-
-  <div class="stage-brief-bar">
-    <span class="brief-tag">LIVE</span>
-    <p class="yuzu-speech" id="yuzu-speech">Syncing custom crypto watchlist and Solana RPC...</p>
-  </div>
-  </div>
-
-  <div class="compact-brief-row" id="compact-brief-row">
-    <span class="brief-tag">BRIEF</span>
-    <p class="yuzu-speech-compact" id="yuzu-speech-compact">Syncing custom crypto watchlist...</p>
-    <button class="inline-btn" id="btn-speak-compact">SPEAK</button>
-  </div>
-
-  <!-- Bottom Live Brief Overlay -->
-  <div class="stage-brief-bar">
-    <span class="brief-tag">LIVE</span>
-    <p class="yuzu-speech" id="yuzu-speech">Syncing custom crypto watchlist and Solana RPC...</p>
-  </div>
-  </div>
-
-  <!-- ========================================================= -->
-  <!-- TAB 1: MARKET (SEARCH + WALLET/PNL + CUSTOM WATCHLIST)    -->
-  <!-- ========================================================= -->
-  <main class="tab-panel active" id="tab-pulse">
-    <section class="market-search-box">
-      <div class="search-input-wrap">
-        <input id="market-search-input" type="text" placeholder="Search coin, ticker, or CA (SUI, DOGE, HYPE...)"
-          class="field search-field" autocomplete="off" spellcheck="false" />
-        <button class="search-clear-btn" id="btn-clear-msearch" style="display: none" title="Clear search">×</button>
-        <button class="inline-btn" id="btn-toggle-popular" title="Browse popular coins">+ TOP</button>
+    <!-- 100% Unobstructed Interactive 3D Yuzu Stage + Dedicated Non-Overlapping Control & Speech Bars -->
+    <section class="hero-stage-card" id="mini-stage-card">
+      <div class="hero-3d-viewport" id="mini-3d-wrap">
+        <div class="mini-boot" id="mini-boot-label">LOADING 3D YUZU...</div>
+        <iframe id="yuzu-3d-frame" allow="autoplay" title="Yuzu 3D Companion"></iframe>
+        <span class="stage-corner-hint">DRAG 360° · CLICK · PET</span>
+        <span class="stage-corner-bpm" id="stage-bpm-pill">♥ 92 BPM</span>
       </div>
 
-      <div class="popular-drawer" id="popular-drawer" style="display: none">
-        <div class="box-row">
-          <span class="label">POPULAR COINS (1-CLICK TRACK)</span>
-          <button class="inline-btn" id="btn-reset-watchlist" title="Restore default coins">RESET DEFAULT</button>
+      <div class="stage-controls-bar" id="stage-controls-bar">
+        <div class="ctrl-group">
+          <button class="stage-chip" data-pose="headpat" title="Pet Yuzu's head">PET</button>
+          <button class="stage-chip" data-pose="kiss" title="Blow a kiss">KISS</button>
+          <button class="stage-chip" data-pose="dance" title="Dance">DANCE</button>
+          <button class="stage-chip" data-pose="spin" title="360 Spin">SPIN</button>
+          <button class="stage-chip" id="btn-stage-xray" title="Toggle 3D Skeleton / Wireframe">X-RAY</button>
         </div>
-        <div class="chip-wrap" id="popular-chips"></div>
+        <div class="ctrl-group">
+          <button class="stage-chip" id="btn-stage-cam" title="Switch 3D camera zoom">CAM: CLOSE</button>
+          <button class="stage-chip" id="btn-stage-outfit" title="Switch Yuzu outfit style">FIT: FULL</button>
+          <button class="stage-chip hot" id="btn-roast" title="Let Yuzu analyze &amp; roast your portfolio">ROAST</button>
+          <button class="stage-chip accent" id="btn-speak" title="Voice live market brief">SPEAK</button>
+        </div>
       </div>
 
-      <div class="search-results-panel" id="market-search-results" style="display: none"></div>
+      <div class="stage-speech-bar" id="stage-speech-bar">
+        <span class="brief-tag" id="stage-brief-tag">LIVE</span>
+        <p class="yuzu-speech" id="yuzu-speech">Syncing custom crypto watchlist and Solana RPC...</p>
+      </div>
+
+      <div class="compact-brief-row" id="compact-brief-row">
+        <span class="brief-tag">BRIEF</span>
+        <p class="yuzu-speech-compact" id="yuzu-speech-compact">Syncing custom crypto watchlist...</p>
+        <button class="inline-btn" id="btn-roast-compact">ROAST</button>
+        <button class="inline-btn" id="btn-speak-compact">SPEAK</button>
+      </div>
     </section>
 
-    <!-- Popular 1-Click Coins Drawer -->
-    <div class="popular-drawer" id="popular-drawer" style="display: none">
-      <div class="box-row">
-        <span class="label">POPULAR COINS (1-CLICK TRACK)</span>
-        <button class="inline-btn" id="btn-reset-watchlist" title="Restore default coins">RESET DEFAULT</button>
-      </div>
-      <div class="chip-wrap" id="popular-chips"></div>
-    </div>
+    <!-- 5-Tab Primary Navigation -->
+    <nav class="tabs tabs-5" id="main-tabs">
+      <button class="tab-btn active" data-tab="pulse">MARKET</button>
+      <button class="tab-btn" data-tab="wallet">WALLET</button>
+      <button class="tab-btn" data-tab="scan">SCANNER</button>
+      <button class="tab-btn" data-tab="focus">FOCUS</button>
+      <button class="tab-btn" data-tab="tools">TOOLS</button>
+    </nav>
 
-    <!-- Live Global Search Results Dropdown -->
-    <div class="search-results-panel" id="market-search-results" style="display: none"></div>
-    </section>
-
-    <!-- 3-Column Macro KPI Strip -->
-    <section class="kpi-strip">
-      <div class="kpi-tile">
-        <div class="kpi-head">
-          <span class="label">SENTIMENT</span>
-          <svg id="fg-sparkline" class="spark-svg" viewBox="0 0 46 14" preserveAspectRatio="none"></svg>
+    <!-- ========================================================= -->
+    <!-- TAB 1: MARKET (DISCOVERY + PAPER PNL + CUSTOM WATCHLIST)  -->
+    <!-- ========================================================= -->
+    <main class="tab-panel active" id="tab-pulse">
+      <section class="market-search-box">
+        <div class="search-input-wrap">
+          <div class="search-field-box">
+            <input
+              id="market-search-input"
+              type="text"
+              placeholder="Search coin, ticker, CA, or DEX link..."
+              class="field search-field"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="search-clear-btn" id="btn-clear-msearch" style="display: none" title="Clear search">×</button>
+          </div>
+          <button class="inline-btn hot-btn" id="btn-toggle-trending" title="Live trending DEX &amp; Solana runners">HOT DEX</button>
+          <button class="inline-btn" id="btn-toggle-popular" title="Browse 25+ popular coins">+ COINS</button>
         </div>
-    </section>
 
-    <!-- Portfolio PnL + Read-Only Solana Wallet / Whale Tracker -->
-    <section class="panel-box compact-box">
-      <div class="box-row">
-        <div class="bag-summary">
-          <span class="label">PORTFOLIO</span>
-          <b id="bag-total-val" class="mono-val">$0.00</b>
-          <span id="bag-24h-pnl" class="muted-mono">Set Qty + Entry $ on any coin</span>
+        <!-- Live Trending DEX / Boosted Runners Drawer -->
+        <div class="popular-drawer" id="trending-drawer" style="display: none">
+          <div class="box-row">
+            <span class="label" style="color: #c8ff78">LIVE TRENDING DEX RUNNERS</span>
+            <button class="inline-btn" id="btn-refresh-trending">REFRESH</button>
+          </div>
+          <div id="trending-list" class="trending-list"></div>
         </div>
-        <div style="display: flex; gap: 4px; flex-shrink: 0">
-          <button class="inline-btn" id="btn-toggle-wallet"
-            title="Track any public Solana wallet read-only">WALLET</button>
-          <button class="inline-btn" id="btn-edit-bags" title="Edit manual holdings">BAGS</button>
-        </div>
-      </div>
 
-      <!-- Read-Only Public Solana Wallet / Whale Tracker Drawer -->
-      <div id="wallet-drawer" class="bag-editor" style="display: none">
-        <div class="box-row">
-          <span class="label">READ-ONLY SOLANA WALLET / WHALE TRACKER</span>
-          <span class="muted-mono" id="wallet-net-worth">No wallet synced</span>
+        <!-- Popular Coins Quick-Track Drawer -->
+        <div class="popular-drawer" id="popular-drawer" style="display: none">
+          <div class="box-row">
+            <span class="label">POPULAR COINS (1-CLICK TRACK)</span>
+            <button class="inline-btn" id="btn-reset-watchlist" title="Restore default coins">RESET DEFAULT</button>
+          </div>
+          <div class="chip-wrap" id="popular-chips"></div>
         </div>
-        <div class="search-row">
-          <input id="wallet-addr-input" type="text" placeholder="Paste public Solana address (no wallet connect)..."
-            class="field" spellcheck="false" />
-          <button id="btn-wallet-sync" class="btn-primary">SYNC</button>
-          <button id="btn-wallet-clear" class="inline-btn" title="Clear wallet">×</button>
+
+        <div class="search-results-panel" id="market-search-results" style="display: none"></div>
+      </section>
+
+      <!-- 3-Column Macro KPI Strip -->
+      <section class="kpi-strip">
+        <div class="kpi-tile kpi-sentiment">
+          <div class="kpi-head">
+            <span class="label">SENTIMENT</span>
+            <svg id="fg-sparkline" class="spark-svg" viewBox="0 0 46 14" preserveAspectRatio="none"></svg>
+          </div>
+          <div class="kpi-main">
+            <b id="fg-score" class="kpi-num">—</b>
+            <span id="fg-label" class="kpi-sub">Loading</span>
+          </div>
+          <div class="fg-bar-track">
+            <div class="fg-bar-fill" id="fg-bar-fill" style="width: 50%"></div>
+          </div>
         </div>
-        <div id="wallet-holdings-list" class="wallet-holdings-list"></div>
-      </div>
 
-      <!-- Manual Bags Quick Grid -->
-      <div id="bag-editor" class="bag-editor" style="display: none">
-        <div class="bag-inputs-grid" id="bag-inputs-grid"></div>
-        <span class="hint-line">Tip: Click any coin row below to also set your Avg Entry $ and track personal
-          PnL.</span>
-      </div>
-      </div>
+        <div class="kpi-tile">
+          <span class="label">WATCHLIST 24H</span>
+          <b id="macro-breadth" class="kpi-num">—</b>
+          <span id="macro-vol" class="kpi-sub">Vol —</span>
+        </div>
 
-      <!-- Custom Watchlist Table -->
+        <div class="kpi-tile">
+          <span class="label">SOLANA</span>
+          <b id="sol-tps-pill" class="kpi-num">—</b>
+          <span id="sol-net-status" class="kpi-sub">Mainnet RPC</span>
+        </div>
+      </section>
+
+      <!-- Portfolio PnL + Quick Demo / Wallet Jump Strip -->
+      <section class="panel-box compact-box">
+        <div class="box-row wrap-row">
+          <div class="bag-summary">
+            <span class="label">PORTFOLIO</span>
+            <b id="bag-total-val" class="mono-val">$0.00</b>
+            <span id="bag-24h-pnl" class="muted-mono">Connect WALLET or try DEMO</span>
+          </div>
+          <div class="btn-cluster">
+            <button class="inline-btn hot-btn" id="btn-jump-demo" title="Try instant live Demo portfolio">DEMO</button>
+            <button class="inline-btn" id="btn-toggle-wallet" title="Open Wallet &amp; Activity hub">WALLET</button>
+            <button class="inline-btn" id="btn-edit-bags" title="Edit manual / paper holdings">BAGS</button>
+          </div>
+        </div>
+
+        <!-- Manual Bags Quick Grid -->
+        <div id="bag-editor" class="bag-editor" style="display: none">
+          <div class="box-row">
+            <span class="label">MANUAL / PAPER HOLDINGS</span>
+            <button class="inline-btn" id="btn-clear-bags" title="Reset paper holdings">CLEAR BAGS</button>
+          </div>
+          <div class="bag-inputs-grid" id="bag-inputs-grid"></div>
+          <span class="hint-line">Tip: Expand any coin below to 1-click Paper Buy ($100 / $1K) or set exact Entry $.</span>
+        </div>
+      </section>
+
+      <!-- Custom Watchlist Table with Filter Pills -->
       <section class="panel-box table-box">
         <div class="watchlist-top-bar">
           <span class="label" id="watchlist-count-lbl">WATCHLIST</span>
-          <span class="hint-line">Click row for Qty, Entry $ PnL &amp; Alerts</span>
+          <div class="filter-pills" id="watchlist-filters">
+            <button class="f-pill active" data-wfilter="all">ALL</button>
+            <button class="f-pill" data-wfilter="up">GAINERS</button>
+            <button class="f-pill" data-wfilter="down">LOSERS</button>
+            <button class="f-pill" data-wfilter="bags">BAGS</button>
+            <button class="f-pill" data-wfilter="dex">DEX</button>
+          </div>
         </div>
         <div class="table-head">
           <button class="th-sort active" data-sort="default">ASSET</button>
-          <span>24H RANGE</span>
+          <span class="col-range">24H RANGE</span>
           <button class="th-sort r" data-sort="price">PRICE</button>
           <button class="th-sort r" data-sort="pct">24H %</button>
           <span class="c">DEL</span>
         </div>
         <div class="coin-rows" id="coin-list"></div>
-      </section>
-
-      <div class="kpi-tile">
-        <span class="label">SOLANA</span>
-        <b id="sol-tps-pill" class="kpi-num">—</b>
-        <span id="sol-net-status" class="kpi-sub">Mainnet RPC</span>
-      </div>
-    </section>
-
-    <!-- Local Portfolio Bar (Supports All Tracked Coins) -->
-    <section class="panel-box compact-box">
-      <div class="box-row">
-        <div class="bag-summary">
-          <span class="label">PORTFOLIO</span>
-          <b id="bag-total-val" class="mono-val">$0.00</b>
-          <span id="bag-24h-pnl" class="muted-mono">Click any coin or BAGS to set qty</span>
-        </div>
-        <button class="inline-btn" id="btn-edit-bags">BAGS</button>
-      </div>
-      <div id="bag-editor" class="bag-editor" style="display: none">
-        <div class="bag-inputs-grid" id="bag-inputs-grid"></div>
-        <span class="hint-line">Stored locally in browser. Zero wallet connection required.</span>
-      </div>
-    </section>
-
-    <!-- ========================================================= -->
-    <!-- TAB 2: SCANNER (DEX PAID + MINT/FREEZE + HOLDERS + IMPACT)-->
-    <!-- ========================================================= -->
-    <main class="tab-panel" id="tab-scan">
-      <section class="search-row">
-        <input id="scan-input" type="text" placeholder="Contract address or ticker (auto-badged on X)" class="field"
-          spellcheck="false" />
-        <button id="btn-scan-go" class="btn-primary">SCAN</button>
       </section>
 
       <!-- Price Target Alerts -->
@@ -238,32 +215,151 @@
     </main>
 
     <!-- ========================================================= -->
-    <!-- TAB 2: SCANNER                                            -->
+    <!-- TAB 2: WALLET (OWN WALLET + DEMO MODES + LIVE TX STREAM)  -->
+    <!-- ========================================================= -->
+    <main class="tab-panel" id="tab-wallet">
+      <!-- Instant Mode & Preset Bar -->
+      <section class="panel-box compact-box">
+        <div class="box-row wrap-row">
+          <span class="label">CONNECT OWN WALLET OR TRY LIVE DEMO</span>
+          <span class="status-tag safe" id="wallet-mode-badge">100% READ-ONLY</span>
+        </div>
+
+        <div class="preset-strip">
+          <button class="preset-chip demo" id="btn-preset-demo" title="Interactive live-priced Solana Degen Demo portfolio + simulated swaps">
+            DEMO PORTFOLIO
+          </button>
+          <button class="preset-chip" data-whale-addr="ASTyfSima4LLAdDgoFGkgqoKowG1LZFDr9fAQrg7iaJZ" data-whale-lbl="Meme Whale">
+            WHALE #1
+          </button>
+          <button class="preset-chip" data-whale-addr="9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" data-whale-lbl="Mega Vault">
+            MEGA VAULT
+          </button>
+          <button class="preset-chip" id="btn-detect-tab-wallet" title="Auto-detect Phantom/Solana wallet from active tab or open Web Connect">
+            PHANTOM / TAB
+          </button>
+        </div>
+
+        <div class="search-row wrap-search">
+          <input
+            id="wallet-addr-input"
+            type="text"
+            placeholder="Paste Solana address or Solscan link..."
+            class="field wallet-inp"
+            spellcheck="false"
+          />
+          <div class="btn-cluster">
+            <button id="btn-wallet-paste" class="inline-btn" title="Paste from clipboard">PASTE</button>
+            <button id="btn-wallet-sync" class="btn-primary">SYNC</button>
+            <button id="btn-wallet-save" class="inline-btn" title="Bookmark this wallet">★</button>
+            <button id="btn-wallet-clear" class="inline-btn" title="Disconnect / Clear">×</button>
+          </div>
+        </div>
+
+        <div id="saved-wallets-wrap" class="chip-wrap" style="display: none"></div>
+      </section>
+
+      <!-- Active Wallet KPI + Visual Allocation Bar -->
+      <section class="panel-box compact-box" id="wallet-summary-card">
+        <div class="box-row wrap-row">
+          <div>
+            <span class="label" id="wallet-title-lbl">ACTIVE WALLET</span>
+            <div class="wallet-hero-num" id="wallet-net-worth">$0.00</div>
+          </div>
+          <div style="text-align: right">
+            <span class="muted-mono" id="wallet-addr-short">Not connected</span>
+            <div id="wallet-24h-delta" class="muted-mono" style="margin-top: 2px">Select DEMO or paste address</div>
+          </div>
+        </div>
+        <div class="alloc-bar" id="wallet-alloc-bar">
+          <span style="width: 100%; background: rgba(255, 255, 255, 0.08)"></span>
+        </div>
+        <div class="alloc-legend" id="wallet-alloc-legend"></div>
+      </section>
+
+      <!-- Holdings List with 1-Click Track & Scan -->
+      <section class="panel-box compact-box">
+        <div class="box-row wrap-row">
+          <span class="label" id="wallet-holdings-lbl">TOKEN HOLDINGS</span>
+          <div class="btn-cluster">
+            <button class="inline-btn hot-btn" id="btn-demo-sim-trade" style="display: none">+ SIMULATE SWAP</button>
+            <button class="inline-btn" id="btn-track-all-wallet" style="display: none">+ TRACK ALL</button>
+          </div>
+        </div>
+        <div id="wallet-holdings-list" class="wallet-holdings-list">
+          <span class="hint-line">Click <b>DEMO PORTFOLIO</b> above to test live PnL &amp; simulated swaps, or paste any Phantom / Solflare address.</span>
+        </div>
+      </section>
+
+      <!-- Live On-Chain Activity / Transaction Feed -->
+      <section class="panel-box compact-box">
+        <div class="box-row wrap-row">
+          <span class="label" id="wallet-tx-lbl">LIVE WALLET ACTIVITY</span>
+          <div class="btn-cluster">
+            <a id="wallet-solscan-link" class="inline-btn" href="https://solscan.io" target="_blank" rel="noopener" style="display: none; text-decoration: none">SOLSCAN ↗</a>
+            <button class="inline-btn" id="btn-refresh-wallet">REFRESH</button>
+          </div>
+        </div>
+        <div id="wallet-tx-list" class="tx-feed-list">
+          <span class="hint-line">Live Solana Mainnet transactions (or Demo swap stream) appear here automatically.</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: SCANNER (DEX PAID + MINT/FREEZE + HOLDERS + IMPACT)-->
     <!-- ========================================================= -->
     <main class="tab-panel" id="tab-scan">
       <section class="search-row">
-        <input id="scan-input" type="text" placeholder="Contract address or ticker (press / to focus)" class="field"
-          spellcheck="false" />
+        <input
+          id="scan-input"
+          type="text"
+          placeholder="Contract address, ticker, or DEX/pump.fun link"
+          class="field"
+          spellcheck="false"
+        />
         <button id="btn-scan-go" class="btn-primary">SCAN</button>
+      </section>
+
+      <section class="group-block" id="page-detected-box" style="display: none">
+        <span class="label">DETECTED ON CURRENT TAB</span>
+        <div class="chip-wrap" id="page-detected-chips"></div>
+      </section>
+
+      <section class="group-block" id="recent-scans-box" style="display: none">
+        <span class="label">RECENT SCANS</span>
+        <div class="chip-wrap" id="recent-scan-chips"></div>
       </section>
 
       <section id="scan-result-card" class="panel-box scan-card">
         <div class="empty-state">
           <p class="empty-title">Deep Anti-Rug &amp; DEX Paid Audit</p>
           <p class="empty-desc">
-            Paste any Solana or EVM contract address to verify <b>DEX Paid / Boosts</b>, <b>Mint &amp; Freeze
-              authority</b>, <b>Top 10 holder concentration</b>, and <b>SOL slippage impact</b>. CAs on X/Twitter are
-            also badged automatically in-feed.
+            Paste any Solana or EVM contract address (or DEX link) to verify <b>DEX Paid / Boosts</b>, <b>Mint &amp; Freeze authority</b>, <b>Top 10 holder concentration</b>, and <b>SOL slippage impact</b>. CAs on X/Twitter are also badged automatically in-feed.
           </p>
         </div>
-        <div class="focus-right">
-          <div class="preset-row">
-            <button class="seg-btn active" data-fmin="25" data-fmode="focus">25M</button>
-            <button class="seg-btn" data-fmin="45" data-fmode="focus">45M</button>
-            <button class="seg-btn" data-fmin="5" data-fmode="break">5M BREAK</button>
+      </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: FOCUS & SCREEN TIME                                -->
+    <!-- ========================================================= -->
+    <main class="tab-panel" id="tab-focus">
+      <section class="panel-box">
+        <div class="focus-layout">
+          <div class="focus-left">
+            <span class="label" id="focus-mode-lbl">FOCUS TIMER // READY</span>
+            <div class="timer-digits" id="focus-timer-display">25:00</div>
+            <span class="muted-mono" id="focus-streak-lbl">Completed today: 0 sessions (0m)</span>
           </div>
-          <button class="btn-primary full-w" id="btn-focus-toggle">START SESSION</button>
-        </div>
+          <div class="focus-right">
+            <div class="preset-row">
+              <button class="seg-btn active" data-fmin="25" data-fmode="focus">25M</button>
+              <button class="seg-btn" data-fmin="45" data-fmode="focus">45M</button>
+              <button class="seg-btn" data-fmode="break" data-fmin="5">5M BREAK</button>
+            </div>
+            <button class="btn-primary full-w" id="btn-focus-toggle">START SESSION</button>
+          </div>
         </div>
       </section>
 
@@ -286,7 +382,7 @@
     </main>
 
     <!-- ========================================================= -->
-    <!-- TAB 4: TOOLS (ANY-COIN CONVERTER, R:R SIZER & SHIELD)     -->
+    <!-- TAB 5: TOOLS (ANY-COIN CONVERTER, R:R SIZER & SHIELD)     -->
     <!-- ========================================================= -->
     <main class="tab-panel" id="tab-tools">
       <section class="panel-box">
@@ -302,12 +398,11 @@
               <input id="conv-coin" type="number" step="any" value="1" class="field" />
             </div>
           </div>
-        </div>
-        <span class="swap-sep">=</span>
-        <div class="calc-field">
-          <label>USD VALUE</label>
-          <input id="conv-usd" type="number" step="any" placeholder="0.00" class="field" />
-        </div>
+          <span class="swap-sep">=</span>
+          <div class="calc-field">
+            <label>USD VALUE</label>
+            <input id="conv-usd" type="number" step="any" placeholder="0.00" class="field" />
+          </div>
         </div>
       </section>
 
@@ -333,33 +428,43 @@
             <label>STOP ($)</label>
             <input id="pnl-stop" type="number" step="any" value="90" class="field" />
           </div>
-          <textarea id="alpha-notes" rows="3" class="field notes-area"
-            placeholder="Save contract addresses, whale wallets, or key levels..."></textarea>
+        </div>
+        <div class="pnl-split">
+          <div class="pnl-box up" id="pnl-result">TARGET: +35.0% (+$175.00)</div>
+          <div class="pnl-box down" id="pnl-risk">STOP: -10.0% (-$50.00)</div>
+        </div>
+      </section>
+
+      <section class="panel-box">
+        <div class="box-row">
+          <span class="label">SCRATCHPAD (LOCAL AUTO-SAVE)</span>
+          <div class="btn-cluster">
+            <button class="inline-btn" id="btn-copy-notes">COPY</button>
+            <button class="inline-btn" id="btn-clear-notes">CLEAR</button>
+          </div>
+        </div>
+        <textarea
+          id="alpha-notes"
+          rows="3"
+          class="field notes-area"
+          placeholder="Save contract addresses, whale wallets, or key levels..."
+        ></textarea>
       </section>
 
       <section class="panel-box compact-box">
-        <div class="box-row">
+        <div class="box-row wrap-row">
           <span class="muted-mono">ANTI-DRAINER SHIELD: ACTIVE · VOICE AI ON WEB</span>
           <a class="hdr-btn link" href="https://yuzuai.site" target="_blank" rel="noopener">OPEN CHAT</a>
         </div>
-        </div>
-        <textarea id="alpha-notes" rows="4" class="field notes-area"
-          placeholder="Save contract addresses, key levels, or quick notes..."></textarea>
       </section>
+    </main>
 
-      <footer class="foot">
-        <button class="foot-btn" id="btn-widget">X BADGES &amp; OVERLAY: ON</button>
-        <button class="foot-btn" id="btn-alerts">ALERTS: ON</button>
-        <button class="foot-btn icon-only" id="btn-refresh" title="Refresh watchlist">REFRESH</button>
-      </footer>
+    <footer class="foot">
+      <button class="foot-btn" id="btn-widget">X BADGES &amp; OVERLAY: ON</button>
+      <button class="foot-btn" id="btn-alerts">ALERTS: ON</button>
+      <button class="foot-btn icon-only" id="btn-refresh" title="Refresh watchlist">REFRESH</button>
+    </footer>
 
-      <footer class="foot">
-        <button class="foot-btn" id="btn-widget">OVERLAY: ON</button>
-        <button class="foot-btn" id="btn-alerts">ALERTS: ON</button>
-        <button class="foot-btn icon-only" id="btn-refresh" title="Refresh watchlist">REFRESH</button>
-      </footer>
-
-      <script src="popup.js"></script>
-</body>
-
+    <script src="popup.js"></script>
+  </body>
 </html>
