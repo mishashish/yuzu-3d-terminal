@@ -1,0 +1,33 @@
+<IfModule mod_headers.c>
+  # Allow embedding ?mini=1 inside the $YUZU Chrome Extension popup & Side Panel
+  Header always unset X-Frame-Options
+  Header set Access-Control-Allow-Origin "*"
+  Header set Access-Control-Allow-Methods "GET, POST, OPTIONS"
+  Header set Access-Control-Allow-Headers "Content-Type, Authorization"
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType model/gltf-binary .glb .vrm
+  AddType application/javascript .js .mjs
+  AddType application/json .json
+  AddType application/wasm .wasm
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Route clean /api/* endpoints to native PHP handlers on Hostinger
+  RewriteRule ^api/chat/?$ api/chat.php [L,QSA]
+  RewriteRule ^api/crypto/?$ api/crypto.php [L,QSA]
+  RewriteRule ^api/wallet/?$ api/wallet.php [L,QSA]
+  RewriteRule ^api/tts/?$ api/tts.php [L,QSA]
+
+  # Serve existing files and directories directly
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # SPA fallback
+  RewriteRule ^ index.html [L]
+</IfModule>
