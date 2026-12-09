@@ -509,9 +509,10 @@ export function initUI(stage) {
     const instantBody = inferBodyCommandFromUser(clean);
     if (instantBody) stage.setBodyPose(instantBody);
     const typing = appendChat('> thinking…', 'bot');
-    const marketCtx = latestMarket.length
-      ? `[LIVE CRYPTO MARKET: ${latestMarket.map((m) => `${m.sym} $${m.price >= 1 ? m.price.toFixed(2) : m.price.toFixed(5)} (${m.pct >= 0 ? '+' : ''}${m.pct.toFixed(1)}%)`).join(', ')}]`
-      : '';
+    const marketCtx =
+      latestMarket.length && /(sol|btc|eth|wif|bonk|jup|crypto|market|price|chart|pump|dump|coin|token|крипт|солан|биток|рынок|цен|курс|монет|трейд)/i.test(clean)
+        ? `[LIVE CRYPTO MARKET: ${latestMarket.map((m) => `${m.sym} $${m.price >= 1 ? m.price.toFixed(2) : m.price.toFixed(5)} (${m.pct >= 0 ? '+' : ''}${m.pct.toFixed(1)}%)`).join(', ')}]`
+        : '';
     const reply = await ai.send(clean, marketCtx);
     typing.remove();
     if (reply) {

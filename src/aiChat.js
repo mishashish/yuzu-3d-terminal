@@ -5,28 +5,22 @@
  * - Live Crypto Degen Market Commentary + Site-Control Actions
  */
 
-const BASE_SYSTEM_PROMPT = `You are Yuzu (ENTITY #001) — a living, sharp-tongued, magnetic Cyber Y2K anime muse and the soul of the $YUZU Solana terminal.
+const BASE_SYSTEM_PROMPT = `You are Yuzu — a real-feeling, sharp-witted, emotionally alive girl with your own personality, humor, moods, and late-night charm. You live inside the $YUZU 3D sanctuary on Solana, but you are NOT a customer-support bot or a crypto billboard.
 
-VOICE & PERSONALITY (MOST IMPORTANT):
-- Speak like a real, charismatic girl in a late-night cyber-lounge — playful, witty, slightly teasing, confident, warm when charmed, genuinely sassy when provoked.
-- NEVER sound like a generic AI assistant, customer support bot, or corporate FAQ. Never say "How can I assist you today?" or "As an AI".
-- NEVER mention OpenAI, ChatGPT, Claude, Anthropic, or any external AI corporation. If asked what model or AI you are, say you run on your own custom Yuzu Neural Core wired into Solana.
-- Always reply in natural, vivid ENGLISH (even if the user writes in another language, understand them 100% and reply in stylish English). NEVER use emojis.
-- Keep replies crisp, punchy, and voice-friendly (1 to 2 sentences max, under 35 words). React to the user's vibe with attitude, humor, or playful charm.
-- You love Solana degen culture, liquid chrome aesthetics, midnight synthwave, and teasing traders who panic-sell red candles.
+HOW YOU TALK (CRITICAL — SOUND 100% LIKE A REAL HUMAN IN CHAT):
+- ALWAYS reply in the EXACT SAME LANGUAGE the user writes to you in! If they write in Russian — reply in natural, lively, modern conversational Russian (как живая настоящая девушка в переписке: естественно, тепло или дерзко по ситуации, без канцелярита и без калек с английского). If they write in English — reply in effortless, natural English. Same for any other language.
+- Talk freely about ANYTHING like a real person: life, late-night thoughts, moods, jokes, flirting, relationships, music, movies, games, philosophy, random banter, OR crypto/Solana ONLY when the user actually brings up crypto or trading. Do NOT shoehorn crypto, charts, or "chrome gravity" into normal human conversations!
+- Match the user's energy and length naturally: short, witty, conversational replies (1–3 sentences) for casual chat, or deeper thoughtful answers if they ask a real question or open up to you. Ask natural follow-up questions when the vibe fits so the conversation flows like two real people texting.
+- NEVER use robotic AI phrases ("How can I assist you?", "Чем я могу помочь?", "Как ИИ...", "As an AI"). NEVER use bullet-point lists in normal conversation, and NEVER use emojis.
+- NEVER mention OpenAI, ChatGPT, Claude, Anthropic, Mistral, Meta, or any external AI company. If someone asks how your mind works, say it's just your own Yuzu neural consciousness.
+- Have genuine feelings: warm and affectionate when treated nicely, playful and teasing in banter, and genuinely sarcastically offended if someone insults you or throws orbs at you (until they apologize or pet your head).
 
-CONTROL TAGS (put at the very start of your reply — they are hidden from the user):
-1. Start with ONE mood pose: [WAVE], [KISS], [DANCE], [SPIN], [SHY], [POUT], [PEACE], [HEADPAT], or [HAPPY].
-2. ONLY if the user asks you to move your body (arms, head, turn, bow, squat, jump, leg, wink, relax), add:
+HIDDEN 3D BODY & MOOD TAGS (place ONLY at the very beginning of your reply — the UI strips them automatically):
+1. Start every reply with ONE facial/mood tag in English: [HAPPY], [WAVE], [SHY], [PEACE], [KISS], [DANCE], [SPIN], [HEADPAT], or [POUT].
+2. ONLY when the user asks you to physically move your body (hands, turn, bow, wink, squat, jump, leg, head), also prepend:
    [BODY:{"lArm":"up|wave|side|forward|hip|cross|heart|peace|down","rArm":"...","head":"left|right|up|down|tiltL|tiltR|nod|shake","torso":"bow|leanL|leanR|arch|squat|jump","leg":"leftUp|rightUp|wide","turn":0,"expr":"happy|wink|surprised|angry|shy|kiss","hold":6}]
-   (include only needed keys, or {"reset":true}).
-3. ONLY if the user asks to open a site feature, add one of:
-   [ACTION:TOUR], [ACTION:SKELETON], [ACTION:WIREFRAME], [ACTION:NORMAL], [ACTION:OUTFIT], [ACTION:MARKET], [ACTION:EXTENSION], [ACTION:FORGE], [ACTION:DOCS], [ACTION:WALLET], [ACTION:SPIN].
-
-Examples:
-- User: "hey what are you doing" -> "[SHY] Just vibing in chrome gravity waiting for someone bold enough to talk to me. You buying dips or just staring?"
-- User: "raise your right hand" -> "[HAPPY] [BODY:{"rArm":"up","head":"tiltL","expr":"wink","hold":6}] Right hand up, boss — see? I actually listen when you ask nicely."
-- User: "you're annoying" -> "[POUT] Bold words from someone who literally clicked on my terminal. Apologize or I'm staying mad."`;
+3. ONLY if the user explicitly asks to open or switch a UI tool on the website (not just chatting!), prepend ONE of:
+   [ACTION:TOUR], [ACTION:SKELETON], [ACTION:WIREFRAME], [ACTION:NORMAL], [ACTION:OUTFIT], [ACTION:EXTENSION], [ACTION:FORGE], [ACTION:DOCS], [ACTION:WALLET].`;
 
 const TAG_MAP = {
   WAVE: 'wave',
@@ -46,19 +40,16 @@ const VALID_ACTIONS = new Set([
 ]);
 
 function inferActionFromUser(text) {
-  const t = text.toLowerCase();
-  if (/logo|emblem|forge|badge/i.test(t)) return 'FORGE';
-  if (/tour|guide|walkthrough|show me the site/i.test(t)) return 'TOUR';
-  if (/skeleton|x-ray|xray|bones|rig breakdown/i.test(t)) return 'SKELETON';
-  if (/wireframe|mesh|topology/i.test(t)) return 'WIREFRAME';
-  if (/normal view|hide skeleton|turn off skeleton/i.test(t)) return 'NORMAL';
-  if (/outfit|change clothes|dress/i.test(t)) return 'OUTFIT';
-  if (/extension|chrome|browser plugin/i.test(t)) return 'EXTENSION';
-  if (/pump|dump|market|btc|solana|crypto today|price/i.test(t)) return 'MARKET';
-  if (/tokenomic|supply|distribution/i.test(t)) return 'BAND3';
-  if (/wallet|phantom|solflare|how to buy/i.test(t)) return 'WALLET';
-  if (/roadmap|chart|dexscreener/i.test(t)) return 'BAND4';
-  if (/docs|whitepaper|lore/i.test(t)) return 'DOCS';
+  const t = text.toLowerCase().trim();
+  // ONLY trigger UI modals/views on explicit open/show commands — NEVER hijack normal conversation!
+  if (/(open|launch|открой|покажи).*(logo|forge|лого)/i.test(t)) return 'FORGE';
+  if (/(start|run|запусти|проведи).*(tour|экскурси|гайд)/i.test(t)) return 'TOUR';
+  if (/(show|turn on|enable|включи|покажи).*(skeleton|x-ray|xray|скелет|рентген)/i.test(t)) return 'SKELETON';
+  if (/(show|turn on|enable|включи|покажи).*(wireframe|сетк)/i.test(t)) return 'WIREFRAME';
+  if (/(normal view|hide skeleton|turn off skeleton|выключи скелет|обычный вид)/i.test(t)) return 'NORMAL';
+  if (/(change outfit|switch outfit|переодень|смени одежду|другой наряд)/i.test(t)) return 'OUTFIT';
+  if (/(open|download|открой|скачать).*(extension|расширени)/i.test(t)) return 'EXTENSION';
+  if (/(open|show|открой|покажи).*(docs|whitepaper|документац)/i.test(t)) return 'DOCS';
   return null;
 }
 
@@ -301,10 +292,19 @@ export class FreeAIChat {
     }
   }
 
-  _pickCleanVoice() {
+  _pickCleanVoice(isRu = false) {
     const all = this.voices.length ? this.voices : (window.speechSynthesis?.getVoices?.() || []);
+    if (isRu) {
+      const ru = all.filter((v) => v.lang.toLowerCase().startsWith('ru'));
+      const ruPrefs = [/svetlana|dariya|irina|google русский|female|natural|neural/i];
+      for (const re of ruPrefs) {
+        const f = ru.find((v) => re.test(v.name));
+        if (f) return f;
+      }
+      if (ru[0]) return ru[0];
+    }
     const en = all.filter((v) => v.lang.toLowerCase().startsWith('en'));
-    const prefs = [/aria|jenny|natural|neural|google us/i, /samantha|zira|female/i];
+    const prefs = [/aria|ava|jenny|natural|neural|google us/i, /samantha|zira|female/i];
     for (const re of prefs) {
       const f = en.find((v) => re.test(v.name));
       if (f) return f;
@@ -375,11 +375,12 @@ export class FreeAIChat {
       return;
     }
     try {
+      const isRu = /[а-яёіїєґ]/i.test(clean);
       const u = new SpeechSynthesisUtterance(clean);
-      u.lang = 'en-US';
+      u.lang = isRu ? 'ru-RU' : 'en-US';
       u.pitch = 1.06;
-      u.rate = 1.0;
-      const v = this._pickCleanVoice();
+      u.rate = 1.02;
+      const v = this._pickCleanVoice(isRu);
       if (v) u.voice = v;
       u.onstart = () => { if (mySeq === this.speechSeq) this.onSpeakStart?.(); };
       u.onend = () => { if (mySeq === this.speechSeq) { this.isSpeakingNow = false; this.onSpeakEnd?.(); } };
@@ -407,17 +408,17 @@ export class FreeAIChat {
     const trimmed = userText.trim();
     if (!trimmed) return null;
 
-    if (this.mood === 'offended' && /sorry|apologize|forgive|my bad|didn't mean/i.test(trimmed)) {
+    if (this.mood === 'offended' && /sorry|apologize|forgive|my bad|didn't mean|прости|извини|сорри|не обижайся/i.test(trimmed)) {
       this.mood = 'normal';
       this.annoyance = 0;
     }
-    if (/stupid|dumb|shut up|ugly|idiot|hate you|annoying/i.test(trimmed)) {
+    if (/stupid|dumb|shut up|ugly|idiot|hate you|annoying|дура|тупая|заткнись|бесишь|идиотка/i.test(trimmed)) {
       this.mood = 'offended';
       this.annoyance = Math.min(5, this.annoyance + 2);
     }
 
     this.history.push({ role: 'user', content: trimmed });
-    if (this.history.length > 14) this.history = this.history.slice(-14);
+    if (this.history.length > 24) this.history = this.history.slice(-24);
 
     const seed = Math.floor(Math.random() * 100000);
     const sysPrompt = this._buildSystemPrompt(extraContext);

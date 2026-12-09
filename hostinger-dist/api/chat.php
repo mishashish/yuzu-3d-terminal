@@ -43,13 +43,19 @@ if ($groqKey !== '') {
         'name' => 'yuzu-groq-70b',
         'url' => 'https://api.groq.com/openai/v1/chat/completions',
         'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $groqKey],
-        'payload' => ['model' => 'llama-3.3-70b-versatile', 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 240],
+        'payload' => ['model' => 'llama-3.3-70b-versatile', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
+    ];
+    $providers[] = [
+        'name' => 'yuzu-groq-120b',
+        'url' => 'https://api.groq.com/openai/v1/chat/completions',
+        'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $groqKey],
+        'payload' => ['model' => 'openai/gpt-oss-120b', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
     ];
     $providers[] = [
         'name' => 'yuzu-groq-8b',
         'url' => 'https://api.groq.com/openai/v1/chat/completions',
         'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $groqKey],
-        'payload' => ['model' => 'llama-3.1-8b-instant', 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 240],
+        'payload' => ['model' => 'llama-3.1-8b-instant', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
     ];
 }
 
@@ -60,14 +66,20 @@ if ($mistralKey !== '') {
         'name' => 'yuzu-mistral',
         'url' => 'https://api.mistral.ai/v1/chat/completions',
         'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $mistralKey],
-        'payload' => ['model' => 'mistral-small-latest', 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 240],
+        'payload' => ['model' => 'mistral-small-latest', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
+    ];
+    $providers[] = [
+        'name' => 'yuzu-ministral',
+        'url' => 'https://api.mistral.ai/v1/chat/completions',
+        'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $mistralKey],
+        'payload' => ['model' => 'ministral-14b-latest', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
     ];
 }
 
 // 3. OpenRouter Free Models (:free Llama / DeepSeek / Mistral — $0, NOT OpenAI/Claude)
 $orKey = getKey('OPENROUTER_API_KEY');
 if ($orKey !== '') {
-    foreach (['meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-chat-v3-0324:free', 'mistralai/mistral-small-3.1-24b-instruct:free'] as $orModel) {
+    foreach (['openrouter/free', 'meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-chat-v3-0324:free'] as $orModel) {
         $providers[] = [
             'name' => 'yuzu-openrouter',
             'url' => 'https://openrouter.ai/api/v1/chat/completions',
