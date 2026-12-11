@@ -2965,6 +2965,7 @@ export class CharacterStage {
       }
       this.pivot.position.x = 0;
       this.pivot.rotation.y = 0;
+      this.cameraOverride = null;
       this.triggerLaserScan(1.4);
       this.opts.onReaction?.('wave', 'SOLO STAGE RESTORED', this.patCount);
       return false;
@@ -3026,6 +3027,13 @@ export class CharacterStage {
       const bnames = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm'];
       this.partnerBones = {};
       for (const n of bnames) this.partnerBones[n] = h.getNormalizedBoneNode(n);
+      this.partnerHipsY = this.partnerBones.hips ? this.partnerBones.hips.position.y : 0;
+
+      // Frame both girls cleanly side by side
+      this.cameraOverride = {
+        pos: new THREE.Vector3(0, 1.12, 3.65),
+        target: new THREE.Vector3(0, 0.92, 0),
+      };
 
       this.react('dance');
       this.opts.onReaction?.('happy', `DUO STAGE LIVE // ${(this.activeCompanion || 'YUZU').toUpperCase()} + ${pKey.toUpperCase()}`, this.patCount);
@@ -3045,7 +3053,7 @@ export class CharacterStage {
     const groove = dancing ? 1 : 0;
 
     if (b.hips) {
-      b.hips.position.y = Math.sin(t * (dancing ? 5.6 : 1.7)) * (dancing ? 0.032 : 0.008);
+      b.hips.position.y = (this.partnerHipsY || 0) + Math.sin(t * (dancing ? 5.6 : 1.7)) * (dancing ? 0.032 : 0.008);
       b.hips.rotation.y = Math.sin(t * (dancing ? 2.8 : 0.7)) * (dancing ? 0.16 : 0.05);
     }
     if (b.spine) {
