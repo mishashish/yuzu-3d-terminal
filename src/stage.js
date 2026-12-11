@@ -216,8 +216,8 @@ export class CharacterStage {
 
   _initRenderer() {
     this.isPhone = !this.isMini && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
-    // MSAA is cheap on tile-based mobile GPUs and keeps edges clean at 1.5x DPR
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    // MSAA is cheap on tile-based mobile GPUs and keeps edges clean at 1.5x DPR; preserveDrawingBuffer enables 3D Photo Card snapshots
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMini ? 2 : 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
@@ -2810,5 +2810,75 @@ export class CharacterStage {
         fps: this.fps,
       });
     }
+  }
+
+  // === v2.0: LIVE PUMP REACTION FX, VIP AURAS & 3D SNAPSHOT ===
+  triggerPumpFX(label = '🚀 PUMP DETECTED! $YUZUAI SENDING!') {
+    this.excitement = 1.0;
+    this.screenShake = Math.max(this.screenShake || 0, 0.24);
+    this.params.sparkles = 1.0;
+    if (this.vrm) {
+      this.react('dance');
+    }
+    if (!this._pumpLight) {
+      this._pumpLight = new THREE.PointLight(0xb8ff65, 0, 7.5, 1.4);
+      this._pumpLight.position.set(0, 1.45, 1.4);
+      this.scene.add(this._pumpLight);
+    }
+    this._pumpLight.color.setHex(0xb8ff65);
+    this._pumpLight.intensity = 5.5;
+    if (this.heartAura) {
+      this.heartAura.material.color.setHex(0xb8ff65);
+    }
+    if (this._pumpFade) clearInterval(this._pumpFade);
+    this._pumpFade = setInterval(() => {
+      if (!this._pumpLight) return;
+      this._pumpLight.intensity *= 0.88;
+      if (this._pumpLight.intensity < 0.08) {
+        this._pumpLight.intensity = 0;
+        clearInterval(this._pumpFade);
+        this._pumpFade = null;
+      }
+    }, 60);
+    this.opts.onReaction?.('happy', label, this.patCount);
+  }
+
+  setVipAura(mode = 'normal') {
+    this.vipAura = mode;
+    if (!this._vipLight) {
+      this._vipLight = new THREE.PointLight(0xffd76a, 0, 6.5, 1.5);
+      this._vipLight.position.set(0, 1.35, 1.55);
+      this.scene.add(this._vipLight);
+    }
+    if (mode === 'gold') {
+      this._vipLight.color.setHex(0xffd76a);
+      this._vipLight.intensity = 3.2;
+      this.params.sparkles = 1.0;
+      if (this.heartAura) this.heartAura.material.color.setHex(0xffd76a);
+      if (this.vrm) this.react('spin');
+    } else if (mode === 'overdrive') {
+      this._vipLight.color.setHex(0x72e7ff);
+      this._vipLight.intensity = 3.6;
+      this.params.sparkles = 1.0;
+      if (this.heartAura) this.heartAura.material.color.setHex(0x72e7ff);
+      if (this.vrm) this.react('happy');
+    } else if (mode === 'vip') {
+      this._vipLight.color.setHex(0xff8bcb);
+      this._vipLight.intensity = 4.0;
+      this.params.sparkles = 1.0;
+      if (this.heartAura) this.heartAura.material.color.setHex(0xb8ff65);
+      if (this.vrm) {
+        this.react('dance');
+        this.startCinemaShow?.();
+      }
+    } else {
+      this._vipLight.intensity = 0;
+      if (this.cinema) this.stopCinemaShow?.(true);
+    }
+  }
+
+  captureCanvasDataUrl() {
+    this.renderer.render(this.scene, this.camera);
+    return this.renderer.domElement.toDataURL('image/png');
   }
 }

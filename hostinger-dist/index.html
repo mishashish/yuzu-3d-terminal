@@ -36,9 +36,9 @@
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-BUaUyKI2.js"></script>
+    <script type="module" crossorigin src="/assets/index-D83oLSqh.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/three-vendor-DwDl_l7V.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-DgdLHCXs.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-CamF0its.css">
   </head>
   <body>
     <div class="noise-layer" aria-hidden="true"></div>
@@ -68,6 +68,7 @@
     <a href="#band-4" class="nav-link" data-band="3">004 / SIGNAL</a>
     <button class="nav-link nav-docs-btn" id="btn-tour">GUIDE TOUR</button>
     <button class="nav-link nav-docs-btn" id="btn-open-mod">MOD STUDIO</button>
+    <button class="nav-link nav-docs-btn" id="btn-nav-snap">SNAP CARD</button>
     <button class="nav-link nav-docs-btn" id="btn-open-forge">LOGO FORGE</button>
     <button class="nav-link nav-docs-btn" id="btn-open-ext">CHROME EXT</button>
     <button class="nav-link nav-docs-btn" id="btn-open-docs">DOCS ↗</button>
@@ -162,6 +163,17 @@
           <div><span class="micro">LIQ</span><b id="st-liq">—</b></div>
           <div><span class="micro">24H</span><b id="st-change">—</b></div>
         </div>
+        <div class="v2-pump-box">
+          <div class="meta-line" style="margin-bottom:4px">
+            <span>RAYDIUM GRAD</span>
+            <span class="v2-tag" id="v2-pump-tag">LIVE</span>
+          </div>
+          <div class="v2-bar-track"><div class="v2-bar-fill" id="v2-ray-bar" style="width:10%"></div></div>
+          <div class="v2-pump-foot">
+            <span><b id="v2-ray-pct">—</b> · 1H <b id="v2-vol-1h">—</b> · <b id="v2-tx-1h">—</b></span>
+            <button class="gloss-key v2-fx-btn" id="btn-v2-pump-fx">⚡ PUMP FX</button>
+          </div>
+        </div>
       </div>
 
       <div class="editorial-block">
@@ -205,6 +217,18 @@
           <button class="gloss-key" data-view="skeleton">SKELETON</button>
           <button class="gloss-key" data-view="wireframe">WIREFRAME</button>
         </div>
+        <div class="meta-line" style="margin:10px 0 4px">
+          <span>VIP HOLDER AURA</span>
+          <span class="v2-tier" id="v2-tier-badge">VISITOR · 15S DEMO</span>
+        </div>
+        <div class="v2-tier-hint" id="v2-tier-hint">HOLD 100K $YUZUAI FOR HOLDER · 1M FOR WHALE VIP</div>
+        <div class="key-grid" id="vip-chips">
+          <button class="gloss-key active" data-vip-aura="normal">STD</button>
+          <button class="gloss-key" data-vip-aura="gold">✦ GOLD</button>
+          <button class="gloss-key" data-vip-aura="overdrive">⚡ NEON</button>
+          <button class="gloss-key gloss-pink" data-vip-aura="vip">👑 VIP SHOW</button>
+        </div>
+        <button class="gloss-btn v2-snap-btn" id="btn-v2-snap">📸 SNAP 3D HOLDER CARD</button>
       </div>
     </div>
   </section>
@@ -387,6 +411,7 @@
   </div>
   <form class="chat-form" id="chat-form">
     <input id="chat-input" type="text" placeholder="enter command or message…" autocomplete="off" />
+    <button type="button" class="chat-mic" id="btn-v2-mic" title="Voice call with Yuzu">🎙</button>
     <button type="submit" class="chat-send">↵</button>
   </form>
 </aside>
@@ -398,6 +423,25 @@
 </footer>
 
 <!-- CYBER Y2K DOCS / WHITEPAPER MODAL -->
+<div class="docs-overlay" id="snap-overlay" aria-hidden="true">
+  <div class="docs-modal snap-modal">
+    <div class="docs-head">
+      <div>
+        <span class="micro acid-text">VIRAL 3D HOLDER CARD // 16:9</span>
+        <h2>YOUR LIVE $YUZUAI CARD</h2>
+      </div>
+      <button class="gloss-key" id="btn-close-snap">ESC ✕</button>
+    </div>
+    <div class="snap-preview-wrap">
+      <img id="snap-preview-img" alt="$YUZUAI 3D Holder Card" />
+    </div>
+    <div class="btn-row">
+      <button class="gloss-btn gloss-pink" id="btn-snap-download">DOWNLOAD PNG ⬇</button>
+      <button class="gloss-btn" id="btn-snap-x">POST TO X ↗</button>
+    </div>
+  </div>
+</div>
+
 <div class="docs-overlay" id="docs-overlay" aria-hidden="true">
   <div class="docs-modal">
     <div class="docs-head">

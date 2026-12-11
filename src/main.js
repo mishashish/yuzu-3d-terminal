@@ -2,6 +2,7 @@ import './style.css';
 import { TOKEN } from './config.js';
 import { CharacterStage } from './stage.js';
 import { initUI } from './ui.js';
+import { initV2Features } from './v2Features.js';
 
 // Ensure browser tab favicon & title always load cleanly even under aggressive browser caching
 if (!document.querySelector('link[rel="icon"]')) {
@@ -91,4 +92,5 @@ if (isMini) {
   });
 } else {
   hud = initUI(stage);
+  initV2Features(stage);
 }

@@ -903,6 +903,7 @@ export function initUI(stage) {
           const res = await rpc('getTokenAccountsByOwner', [address, { mint: TOKEN.contractAddress }, { encoding: 'jsonParsed' }]);
           const amt = res.value.reduce((s, a) => s + (a.account.data.parsed.info.tokenAmount.uiAmount || 0), 0);
           $('#bw-token').textContent = amt.toLocaleString('en-US', { maximumFractionDigits: 2 });
+          window.dispatchEvent(new CustomEvent('yuzu:holder', { detail: { balance: amt, address } }));
         } catch {
           $('#bw-token').textContent = '—';
         }

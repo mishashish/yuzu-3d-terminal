@@ -1976,3 +1976,136 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* =====================================================================
+   YUZUAI v2.0: Live Pump Engine, VIP Holder Tiers, Voice Mic & Snap Card
+   ===================================================================== */
+.v2-pump-box {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.v2-tag {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--chrome);
+}
+
+.v2-tag.green {
+  background: rgba(184, 255, 101, 0.14);
+  color: var(--acid);
+}
+
+.v2-tag.pump {
+  background: rgba(184, 255, 101, 0.24);
+  color: var(--acid);
+  box-shadow: 0 0 12px rgba(184, 255, 101, 0.35);
+}
+
+.v2-bar-track {
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.v2-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--blue), var(--acid));
+  box-shadow: 0 0 10px rgba(184, 255, 101, 0.45);
+  transition: width .45s ease;
+}
+
+.v2-pump-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 9px;
+  color: rgba(217, 217, 232, 0.72);
+}
+
+.v2-fx-btn {
+  padding: 3px 7px !important;
+  min-height: 0 !important;
+  font-size: 8.5px !important;
+  border-color: rgba(184, 255, 101, 0.45) !important;
+  color: var(--acid) !important;
+}
+
+.v2-tier {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--blue);
+}
+
+.v2-tier.holder {
+  color: var(--acid);
+}
+
+.v2-tier.whale {
+  color: #ffd76a;
+  text-shadow: 0 0 10px rgba(255, 215, 106, 0.45);
+}
+
+.v2-tier-hint {
+  font-size: 8.5px;
+  letter-spacing: .06em;
+  color: rgba(217, 217, 232, 0.55);
+  margin-bottom: 6px;
+}
+
+.v2-snap-btn {
+  width: 100%;
+  margin-top: 9px;
+  padding: 8px 10px;
+  font-size: 9.5px;
+  border-color: rgba(114, 231, 255, 0.45);
+}
+
+.chat-mic {
+  min-width: 34px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(114, 231, 255, 0.35);
+  background: rgba(114, 231, 255, 0.12);
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s, border-color .18s, box-shadow .18s;
+}
+
+.chat-mic.listening {
+  background: rgba(255, 46, 99, 0.85);
+  border-color: #ff8bcb;
+  color: #fff;
+  box-shadow: 0 0 16px rgba(255, 46, 99, 0.65);
+}
+
+.snap-modal {
+  width: min(720px, 100%);
+}
+
+.snap-preview-wrap {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #050508;
+}
+
+.snap-preview-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
