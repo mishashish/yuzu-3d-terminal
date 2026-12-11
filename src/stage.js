@@ -1875,8 +1875,8 @@ export class CharacterStage {
 
       if (vrm.lookAt) vrm.lookAt.target = this.lookTarget;
 
-      this.pivot.rotation.set(0, 0, 0);
-      this.pivot.position.set(0, 0, 0);
+      this.pivot.rotation.set(0, this.duoActive ? 0.14 : 0, 0);
+      this.pivot.position.set(this.duoActive ? -0.44 : 0, 0, 0);
       this.pivot.add(vrm.scene);
       // Compute live 3D rig breakdown telemetry (bones, meshes, triangles, springbones)
       let bones = 0, meshes = 0, tris = 0;
@@ -1913,8 +1913,8 @@ export class CharacterStage {
       );
     };
 
-    // Fast path: stream pre-gzipped .vrm.gz (2.8MB on mobile / 4.8MB on desktop) and gunzip natively in ~20ms
-    const canGz = typeof DecompressionStream === 'function' && /^\/models\/darkness_shibu_(m|hd)\.vrm$/.test(url);
+    // Fast path: stream pre-gzipped .vrm.gz (2-4.8MB) and gunzip natively in ~20ms
+    const canGz = typeof DecompressionStream === 'function' && /^\/models\/(darkness_shibu|avatar_a|alicia)_(m|hd)\.vrm$/.test(url);
     if (!canGz) {
       loadFallback();
       return;
@@ -2625,6 +2625,7 @@ export class CharacterStage {
     this.hover += ((this.isHover ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 5));
 
     if (this.vrm && this.bones) this._animate(dt);
+    if (this.partnerVrm && this.partnerBones) this._animatePartner(dt);
 
     if (!inCinema && !this.userDragging) {
       let goalPos, goalTarget;
@@ -2931,5 +2932,149 @@ export class CharacterStage {
   captureCanvasDataUrl() {
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement.toDataURL('image/png');
+  }
+
+  // === v3.0: MULTI-COMPANION ROSTER (YUZU / HANA / ALICIA) & LIVE DUO STAGE ===
+  switchCompanion(key = 'yuzu') {
+    this.activeCompanion = key;
+    const map = {
+      yuzu: { url: this.defaultModelUrl || '/models/darkness_shibu_m.vrm', color: 0xff8bcb, label: 'ENTITY 01 // YUZU ONLINE' },
+      hana: { url: '/models/avatar_a_m.vrm', color: 0xffb3d9, label: 'ENTITY 02 // HANA ONLINE' },
+      alicia: { url: '/models/alicia_m.vrm', color: 0x72e7ff, label: 'ENTITY 03 // ALICIA ONLINE' },
+    };
+    const cfg = map[key] || map.yuzu;
+    this.triggerLaserScan(2.4);
+    if (this.heartAura) this.heartAura.material.color.setHex(cfg.color);
+    this.outfitMode = 'full';
+    this.load(cfg.url);
+    this.opts.onReaction?.('wave', cfg.label, this.patCount);
+  }
+
+  async setDuoMode(enabled, partnerKey = null) {
+    if (!enabled) {
+      this.duoActive = false;
+      if (this.partnerVrm && this.partnerPivot) {
+        this.partnerPivot.remove(this.partnerVrm.scene);
+        VRMUtils.deepDispose(this.partnerVrm.scene);
+        this.partnerVrm = null;
+        this.partnerBones = null;
+      }
+      if (this.partnerPivot) {
+        this.scene.remove(this.partnerPivot);
+        this.partnerPivot = null;
+      }
+      this.pivot.position.x = 0;
+      this.pivot.rotation.y = 0;
+      this.triggerLaserScan(1.4);
+      this.opts.onReaction?.('wave', 'SOLO STAGE RESTORED', this.patCount);
+      return false;
+    }
+
+    const pKey = partnerKey || (this.activeCompanion === 'alicia' ? 'hana' : 'alicia');
+    const url = pKey === 'hana' ? '/models/avatar_a_m.vrm' : '/models/alicia_m.vrm';
+
+    this.duoActive = true;
+    this.duoPartnerKey = pKey;
+    this.triggerLaserScan(2.8);
+    this.pivot.position.x = -0.44;
+    this.pivot.rotation.y = 0.14;
+
+    if (this.partnerVrm && this.partnerPivot) {
+      this.partnerPivot.remove(this.partnerVrm.scene);
+      VRMUtils.deepDispose(this.partnerVrm.scene);
+      this.partnerVrm = null;
+      this.partnerBones = null;
+    }
+    if (!this.partnerPivot) {
+      this.partnerPivot = new THREE.Group();
+      this.scene.add(this.partnerPivot);
+    }
+    this.partnerPivot.position.set(0.44, 0, -0.04);
+    this.partnerPivot.rotation.set(0, -0.16, 0);
+
+    try {
+      const loader = new GLTFLoader();
+      loader.register((parser) => new VRMLoaderPlugin(parser));
+      let gltf;
+      if (typeof DecompressionStream === 'function') {
+        const res = await fetch(url + '.gz', { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('duo gz HTTP ' + res.status);
+        const rawBuf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        gltf = await new Promise((resolve, reject) => loader.parse(rawBuf, '', resolve, reject));
+      } else {
+        gltf = await loader.loadAsync(url);
+      }
+
+      if (!this.duoActive) return false;
+      const pvrm = gltf.userData.vrm;
+      if (!pvrm) return false;
+      VRMUtils.removeUnnecessaryVertices(gltf.scene);
+      VRMUtils.rotateVRM0(pvrm);
+      pvrm.scene.traverse((o) => { o.frustumCulled = false; });
+      pvrm.scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(pvrm.scene);
+      const size = box.getSize(new THREE.Vector3());
+      const s = 1.60 / Math.max(size.y, 0.001);
+      pvrm.scene.scale.setScalar(s);
+      pvrm.scene.position.set(0, -box.min.y * s, 0);
+      if (pvrm.lookAt) pvrm.lookAt.target = this.lookTarget;
+
+      this.partnerPivot.add(pvrm.scene);
+      this.partnerVrm = pvrm;
+
+      const h = pvrm.humanoid;
+      const bnames = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm'];
+      this.partnerBones = {};
+      for (const n of bnames) this.partnerBones[n] = h.getNormalizedBoneNode(n);
+
+      this.react('dance');
+      this.opts.onReaction?.('happy', `DUO STAGE LIVE // ${(this.activeCompanion || 'YUZU').toUpperCase()} + ${pKey.toUpperCase()}`, this.patCount);
+      return true;
+    } catch (err) {
+      console.warn('Duo load failed:', err);
+      this.setDuoMode(false);
+      return false;
+    }
+  }
+
+  _animatePartner(dt) {
+    const t = this.t + 0.35;
+    const b = this.partnerBones;
+    const ex = this.partnerVrm.expressionManager;
+    const dancing = this.reaction && (this.reaction.type === 'dance' || this.reaction.type === 'happy' || this.reaction.type === 'wave');
+    const groove = dancing ? 1 : 0;
+
+    if (b.hips) {
+      b.hips.position.y = Math.sin(t * (dancing ? 5.6 : 1.7)) * (dancing ? 0.032 : 0.008);
+      b.hips.rotation.y = Math.sin(t * (dancing ? 2.8 : 0.7)) * (dancing ? 0.16 : 0.05);
+    }
+    if (b.spine) {
+      b.spine.rotation.z = Math.sin(t * (dancing ? 2.8 : 0.85)) * (dancing ? 0.09 : 0.03);
+      b.spine.rotation.x = Math.sin(t * 1.9) * 0.025;
+    }
+    if (b.head) {
+      b.head.rotation.y = -this.look.x * 0.24 + Math.sin(t * 0.9) * 0.05;
+      b.head.rotation.x = this.look.y * 0.14 + Math.sin(t * 1.4) * 0.03;
+      b.head.rotation.z = Math.sin(t * (dancing ? 2.8 : 0.75)) * (dancing ? 0.11 : 0.04);
+    }
+    if (b.leftUpperArm && b.rightUpperArm) {
+      if (dancing) {
+        b.leftUpperArm.rotation.z = 0.65 + Math.sin(t * 5.6) * 0.42;
+        b.rightUpperArm.rotation.z = -0.65 + Math.sin(t * 5.6) * 0.42;
+        if (b.leftLowerArm) b.leftLowerArm.rotation.z = 0.55 + Math.cos(t * 5.6) * 0.35;
+        if (b.rightLowerArm) b.rightLowerArm.rotation.z = -0.55 + Math.cos(t * 5.6) * 0.35;
+      } else {
+        b.leftUpperArm.rotation.z = 1.18 + Math.sin(t * 1.1) * 0.04;
+        b.rightUpperArm.rotation.z = -1.18 - Math.sin(t * 1.1) * 0.04;
+        if (b.leftLowerArm) b.leftLowerArm.rotation.z = 0.14;
+        if (b.rightLowerArm) b.rightLowerArm.rotation.z = -0.14;
+      }
+    }
+    if (ex) {
+      const blink = Math.sin(t * 0.9) > 0.985 ? 1 : 0;
+      try { ex.setValue('blink', blink); } catch { }
+      try { ex.setValue('happy', groove ? 0.75 : 0.22); } catch { }
+    }
+    this.partnerVrm.update(dt);
   }
 }

@@ -196,7 +196,7 @@ export function initV2Features(stage) {
         return;
       }
 
-      const sym = pair.baseToken?.symbol || 'TOKEN';
+      const sym = (pair.baseToken?.symbol || 'TOKEN').replace(/^\$+/, '');
       const addr = pair.baseToken?.address || q;
       const mcap = Number(pair.marketCap || pair.fdv || 0);
       const liq = Number(pair.liquidity?.usd || 0);
@@ -585,9 +585,42 @@ export function initV2Features(stage) {
   snapShareX?.addEventListener('click', () => {
     const text =
       `Live 3D $${TOKEN.ticker} terminal card.\n\n` +
-      `Real-time 3D AI, on-chain Solana scanner, audio-reactive 3D stage & voice.\n\n` +
+      `Real-time 3D AI, DUO stage mode, on-chain Solana scanner & audio-reactive 3D.\n\n` +
       `CA: ${TOKEN.contractAddress}\n` +
       `https://yuzuai.site/`;
     window.open(`https://x.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   });
+
+  // =========================================================================
+  // 7. MULTI-COMPANION ROSTER (YUZU / HANA / ALICIA) & LIVE DUO STAGE
+  // =========================================================================
+  const duoBtns = [$('#btn-v2-duo'), $('#btn-nav-duo')].filter(Boolean);
+  let duoBusy = false;
+
+  document.querySelectorAll('[data-entity]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.entity;
+      document.querySelectorAll('[data-entity]').forEach((b) => b.classList.toggle('active', b === btn));
+      stage.switchCompanion(key);
+      showToast(`SUMMONING ${key.toUpperCase()}...`);
+    });
+  });
+
+  const handleToggleDuo = async () => {
+    if (duoBusy) return;
+    duoBusy = true;
+    const next = !stage.duoActive;
+    duoBtns.forEach((b) => {
+      b.textContent = next ? 'LOADING DUO...' : 'DUO STAGE';
+    });
+    showToast(next ? 'SUMMONING PARTNER TO 3D STAGE...' : 'RETURNING TO SOLO STAGE');
+    const active = await stage.setDuoMode(next);
+    duoBtns.forEach((b) => {
+      b.classList.toggle('active', active);
+      b.textContent = active ? 'DUO LIVE' : 'DUO STAGE';
+    });
+    duoBusy = false;
+  };
+
+  duoBtns.forEach((b) => b.addEventListener('click', handleToggleDuo));
 }
