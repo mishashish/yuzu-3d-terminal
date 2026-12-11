@@ -476,9 +476,12 @@ export class CharacterStage {
       }
 
       // E. 360° Real 3D Chrome Tribals from user's 1.blend (/models/tribals.glb)
-      // Symmetrical hero portal arch in front view + full 360° surrounding tribal sanctuary!
-      const tribalLoader = new GLTFLoader();
-      tribalLoader.load('/models/tribals.glb', (gltf) => {
+      // Deferred until after Yuzu VRM loads (and skipped on phones) so 100% of bandwidth goes to Yuzu first!
+      this._loadTribals = () => {
+        if (this._tribalsLoaded || this.isPhone) return;
+        this._tribalsLoaded = true;
+        const tribalLoader = new GLTFLoader();
+        tribalLoader.load('/models/tribals.glb', (gltf) => {
         const byName = {};
         gltf.scene.traverse((o) => {
           if (o.isMesh && o.geometry) {
@@ -534,7 +537,8 @@ export class CharacterStage {
             installGroup.add(holder);
           });
         }
-      });
+        });
+      };
     } // end !this.isMini
 
     // Real 3D Pulsing Heartbeat Aura Ring on the podium floor (pulses on every lub-dub!)
@@ -1845,62 +1849,119 @@ export class CharacterStage {
     }
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
-    loader.load(
-      url,
-      (gltf) => {
-        const vrm = gltf.userData.vrm;
-        if (!vrm) {
-          this.opts.onError?.(new Error('Not a VRM file'));
-          return;
+
+    const handleGltf = (gltf) => {
+      const vrm = gltf.userData.vrm;
+      if (!vrm) {
+        this.opts.onError?.(new Error('Not a VRM file'));
+        return;
+      }
+      VRMUtils.removeUnnecessaryVertices(gltf.scene);
+      VRMUtils.rotateVRM0(vrm);
+      vrm.scene.traverse((o) => {
+        o.frustumCulled = false;
+        // Enhance hourglass silhouette cleanly via VRoid's real weighted Bust1 bones
+        if (o.isBone && /^J_Sec_[LR]_Bust1$/i.test(o.name)) {
+          o.scale.set(1.44, 1.38, 1.56);
         }
-        VRMUtils.removeUnnecessaryVertices(gltf.scene);
-        VRMUtils.rotateVRM0(vrm);
-        vrm.scene.traverse((o) => {
-          o.frustumCulled = false;
-          // Enhance hourglass silhouette cleanly via VRoid's real weighted Bust1 bones
-          if (o.isBone && /^J_Sec_[LR]_Bust1$/i.test(o.name)) {
-            o.scale.set(1.44, 1.38, 1.56);
+      });
+
+      vrm.scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(vrm.scene);
+      const size = box.getSize(new THREE.Vector3());
+      const s = 1.62 / Math.max(size.y, 0.001);
+      vrm.scene.scale.setScalar(s);
+      vrm.scene.position.set(0, -box.min.y * s, 0);
+
+      if (vrm.lookAt) vrm.lookAt.target = this.lookTarget;
+
+      this.pivot.rotation.set(0, 0, 0);
+      this.pivot.position.set(0, 0, 0);
+      this.pivot.add(vrm.scene);
+      // Compute live 3D rig breakdown telemetry (bones, meshes, triangles, springbones)
+      let bones = 0, meshes = 0, tris = 0;
+      vrm.scene.traverse((o) => {
+        if (o.isBone) bones++;
+        if (o.isMesh && o.geometry) {
+          meshes++;
+          const g = o.geometry;
+          tris += g.index ? g.index.count / 3 : (g.attributes.position?.count || 0) / 3;
+        }
+      });
+      const springs = vrm.springBoneManager?.joints?.size || vrm.springBoneManager?.joints?.length || 0;
+      this.rigStats = { bones, meshes, tris: Math.round(tris), springs };
+
+      this.vrm = vrm;
+      this.isVrm0 = vrm.meta?.metaVersion === '0';
+      this._applyOutfitStyle(vrm, this.outfitMode);
+      if (this.viewMode !== 'normal') this.setViewMode(this.viewMode);
+      this._setupRig();
+      this.opts.onLoaded?.();
+      // Now load background chrome tribal arch on desktop without slowing down Yuzu
+      setTimeout(() => this._loadTribals?.(), 350);
+      setTimeout(() => this.react('wave'), 650);
+    };
+
+    const loadFallback = () => {
+      loader.load(
+        url,
+        handleGltf,
+        (xhr) => {
+          if (xhr.total) this.opts.onProgress?.(Math.round((xhr.loaded / xhr.total) * 100));
+        },
+        (err) => this.opts.onError?.(err)
+      );
+    };
+
+    // Fast path: stream pre-gzipped .vrm.gz (2.8MB on mobile / 4.8MB on desktop) and gunzip natively in ~20ms
+    const canGz = typeof DecompressionStream === 'function' && /^\/models\/darkness_shibu_(m|hd)\.vrm$/.test(url);
+    if (!canGz) {
+      loadFallback();
+      return;
+    }
+
+    (async () => {
+      try {
+        const pre = window.__YUZU_PRELOAD;
+        let res;
+        if (pre && pre.base === url && pre.gz && pre.promise) {
+          window.__YUZU_PRELOAD = null;
+          res = await pre.promise;
+        } else {
+          res = await fetch(url + '.gz', { credentials: 'same-origin' });
+        }
+        if (!res.ok) throw new Error('gz HTTP ' + res.status);
+
+        const total = Number(res.headers.get('content-length')) || 0;
+        let gzBuf;
+        if (res.body && total > 0) {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let received = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.byteLength;
+            this.opts.onProgress?.(Math.min(96, Math.round((received / total) * 96)));
           }
+          gzBuf = new Blob(chunks);
+        } else {
+          gzBuf = await res.blob();
+          this.opts.onProgress?.(96);
+        }
+
+        const rawBuf = await new Response(gzBuf.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+        this.opts.onProgress?.(99);
+        loader.parse(rawBuf, '', handleGltf, (err) => {
+          console.warn('VRM gz parse fallback:', err);
+          loadFallback();
         });
-
-        vrm.scene.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(vrm.scene);
-        const size = box.getSize(new THREE.Vector3());
-        const s = 1.62 / Math.max(size.y, 0.001);
-        vrm.scene.scale.setScalar(s);
-        vrm.scene.position.set(0, -box.min.y * s, 0);
-
-        if (vrm.lookAt) vrm.lookAt.target = this.lookTarget;
-
-        this.pivot.rotation.set(0, 0, 0);
-        this.pivot.position.set(0, 0, 0);
-        this.pivot.add(vrm.scene);
-        // Compute live 3D rig breakdown telemetry (bones, meshes, triangles, springbones)
-        let bones = 0, meshes = 0, tris = 0;
-        vrm.scene.traverse((o) => {
-          if (o.isBone) bones++;
-          if (o.isMesh && o.geometry) {
-            meshes++;
-            const g = o.geometry;
-            tris += g.index ? g.index.count / 3 : (g.attributes.position?.count || 0) / 3;
-          }
-        });
-        const springs = vrm.springBoneManager?.joints?.size || vrm.springBoneManager?.joints?.length || 0;
-        this.rigStats = { bones, meshes, tris: Math.round(tris), springs };
-
-        this.vrm = vrm;
-        this.isVrm0 = vrm.meta?.metaVersion === '0';
-        this._applyOutfitStyle(vrm, this.outfitMode);
-        if (this.viewMode !== 'normal') this.setViewMode(this.viewMode);
-        this._setupRig();
-        this.opts.onLoaded?.();
-        setTimeout(() => this.react('wave'), 650);
-      },
-      (xhr) => {
-        if (xhr.total) this.opts.onProgress?.(Math.round((xhr.loaded / xhr.total) * 100));
-      },
-      (err) => this.opts.onError?.(err)
-    );
+      } catch (err) {
+        console.warn('VRM gz fetch fallback:', err);
+        loadFallback();
+      }
+    })();
   }
 
   _setupRig() {

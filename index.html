@@ -24,6 +24,18 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var isMini = location.search.indexOf('mini=1') !== -1;
+          var isPhone = matchMedia('(pointer: coarse)').matches || innerWidth < 768;
+          var base = (isMini || isPhone) ? '/models/darkness_shibu_m.vrm' : '/models/darkness_shibu_hd.vrm';
+          var useGz = typeof DecompressionStream === 'function';
+          var url = useGz ? (base + '.gz') : base;
+          window.__YUZU_PRELOAD = { base: base, url: url, gz: useGz, promise: fetch(url, { credentials: 'same-origin' }) };
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div class="noise-layer" aria-hidden="true"></div>
