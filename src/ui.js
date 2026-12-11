@@ -159,7 +159,7 @@ export function initUI(stage) {
           .map((m) => {
             const cls = m.pct > 0.05 ? 'up' : m.pct < -0.05 ? 'down' : 'flat';
             const sign = m.pct > 0 ? '+' : '';
-            const pStr = m.price >= 1000 ? `$${Math.round(m.price)}` : m.price >= 1 ? `$${m.price.toFixed(2)}` : `$${m.price.toFixed(5)}`;
+            const pStr = m.price >= 1000 ? `$${Math.round(m.price)}` : m.price >= 1 ? `$${m.price.toFixed(2)}` : m.price >= 0.001 ? `$${m.price.toFixed(5)}` : fmtPrice(m.price);
             return `<div class="radar-row"><span>${m.sym}</span><b>${pStr}</b><em class="${cls}">${sign}${m.pct.toFixed(1)}%</em></div>`;
           })
           .join('');

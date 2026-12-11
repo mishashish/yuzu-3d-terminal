@@ -5,8 +5,8 @@
 // ============================================================
 
 export const TOKEN = {
-  name: 'YUZU',
-  ticker: 'YUZU',
+  name: 'YUZUAI',
+  ticker: 'YUZUAI',
   tagline: 'The cutest girl on Solana.',
 
   // Live Solana token mint address (CA)
@@ -18,7 +18,7 @@ export const TOKEN = {
 
   links: {
     twitter: 'https://x.com/girl_yuzu_',
-    telegram: 'https://t.me/',
+    telegram: 'https://t.me/girl_yuzuai',
   },
 
   rpc: import.meta.env?.VITE_SOLANA_RPC || 'https://api.mainnet-beta.solana.com',

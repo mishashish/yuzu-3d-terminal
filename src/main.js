@@ -11,7 +11,7 @@ if (!document.querySelector('link[rel="icon"]')) {
   link.href = '/favicon.png?v=6';
   document.head.appendChild(link);
 }
-if (!document.title) document.title = '$YUZU® // DIGITAL UNIVERSE 2026';
+if (!document.title) document.title = '$YUZUAI® // DIGITAL UNIVERSE 2026';
 
 const loader = document.getElementById('stage-loader');
 const loaderText = document.getElementById('stage-loader-text');
@@ -61,7 +61,7 @@ const stage = new CharacterStage(document.getElementById('stage-fixed'), {
           },
           '*'
         );
-      } catch {}
+      } catch { }
     }
   },
   onOrbHit: (hitCount, pos, isCounter) => !isMini && hud?.onOrbHit?.(hitCount, pos, isCounter),
