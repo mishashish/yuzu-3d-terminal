@@ -9,8 +9,8 @@ export const TOKEN = {
   ticker: 'YUZU',
   tagline: 'The cutest girl on Solana.',
 
-  // Paste your Solana token mint address (CA) after launch, or set VITE_TOKEN_CA in Vercel Env.
-  contractAddress: import.meta.env?.VITE_TOKEN_CA || '',
+  // Live Solana token mint address (CA)
+  contractAddress: import.meta.env?.VITE_TOKEN_CA || '7SvRWypbsMGjQ9PeacoDVhbCHVG5fgiza83TtKyepump',
 
   totalSupply: 1_000_000_000,
   buyTax: 0,
