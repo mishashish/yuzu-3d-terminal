@@ -36,9 +36,9 @@
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="/assets/index-D83oLSqh.js"></script>
+    <script type="module" crossorigin src="/assets/index-jlySiOht.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/three-vendor-DwDl_l7V.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-CamF0its.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-CHFTFOWa.css">
   </head>
   <body>
     <div class="noise-layer" aria-hidden="true"></div>
@@ -67,6 +67,7 @@
     <a href="#band-3" class="nav-link" data-band="2">003 / TOKEN</a>
     <a href="#band-4" class="nav-link" data-band="3">004 / SIGNAL</a>
     <button class="nav-link nav-docs-btn" id="btn-tour">GUIDE TOUR</button>
+    <button class="nav-link nav-docs-btn" id="btn-nav-scan">SCANNER</button>
     <button class="nav-link nav-docs-btn" id="btn-open-mod">MOD STUDIO</button>
     <button class="nav-link nav-docs-btn" id="btn-nav-snap">SNAP CARD</button>
     <button class="nav-link nav-docs-btn" id="btn-open-forge">LOGO FORGE</button>
@@ -171,7 +172,10 @@
           <div class="v2-bar-track"><div class="v2-bar-fill" id="v2-ray-bar" style="width:10%"></div></div>
           <div class="v2-pump-foot">
             <span><b id="v2-ray-pct">—</b> · 1H <b id="v2-vol-1h">—</b> · <b id="v2-tx-1h">—</b></span>
-            <button class="gloss-key v2-fx-btn" id="btn-v2-pump-fx">⚡ PUMP FX</button>
+            <span style="display:flex;gap:4px">
+              <button class="gloss-key v2-fx-btn" id="btn-v2-pump-fx">PUMP FX</button>
+              <button class="gloss-key v2-fx-btn" id="btn-v2-audio">AUDIO SYNC</button>
+            </span>
           </div>
         </div>
       </div>
@@ -224,11 +228,14 @@
         <div class="v2-tier-hint" id="v2-tier-hint">HOLD 100K $YUZUAI FOR HOLDER · 1M FOR WHALE VIP</div>
         <div class="key-grid" id="vip-chips">
           <button class="gloss-key active" data-vip-aura="normal">STD</button>
-          <button class="gloss-key" data-vip-aura="gold">✦ GOLD</button>
-          <button class="gloss-key" data-vip-aura="overdrive">⚡ NEON</button>
-          <button class="gloss-key gloss-pink" data-vip-aura="vip">👑 VIP SHOW</button>
+          <button class="gloss-key" data-vip-aura="gold">GOLD</button>
+          <button class="gloss-key" data-vip-aura="overdrive">NEON</button>
+          <button class="gloss-key gloss-pink" data-vip-aura="vip">VIP SHOW</button>
         </div>
-        <button class="gloss-btn v2-snap-btn" id="btn-v2-snap">📸 SNAP 3D HOLDER CARD</button>
+        <div class="v2-action-row">
+          <button class="gloss-btn v2-snap-btn" id="btn-v2-scan">3D CA SCANNER</button>
+          <button class="gloss-btn v2-snap-btn" id="btn-v2-snap">SNAP 3D CARD</button>
+        </div>
       </div>
     </div>
   </section>
@@ -411,7 +418,7 @@
   </div>
   <form class="chat-form" id="chat-form">
     <input id="chat-input" type="text" placeholder="enter command or message…" autocomplete="off" />
-    <button type="button" class="chat-mic" id="btn-v2-mic" title="Voice call with Yuzu">🎙</button>
+    <button type="button" class="chat-mic" id="btn-v2-mic" title="Voice input">MIC</button>
     <button type="submit" class="chat-send">↵</button>
   </form>
 </aside>
@@ -436,8 +443,35 @@
       <img id="snap-preview-img" alt="$YUZUAI 3D Holder Card" />
     </div>
     <div class="btn-row">
-      <button class="gloss-btn gloss-pink" id="btn-snap-download">DOWNLOAD PNG ⬇</button>
-      <button class="gloss-btn" id="btn-snap-x">POST TO X ↗</button>
+      <button class="gloss-btn gloss-pink" id="btn-snap-download">DOWNLOAD PNG</button>
+      <button class="gloss-btn" id="btn-snap-x">POST TO X</button>
+    </div>
+  </div>
+</div>
+
+<!-- ON-CHAIN 3D SOLANA TOKEN SCANNER MODAL -->
+<div class="docs-overlay" id="scan-overlay" aria-hidden="true">
+  <div class="docs-modal scan-modal">
+    <div class="docs-head">
+      <div>
+        <span class="micro acid-text">ON-CHAIN 3D LASER AUDIT // SOLANA</span>
+        <h2>TOKEN SCANNER</h2>
+      </div>
+      <button class="gloss-key" id="btn-close-scan">ESC</button>
+    </div>
+    <form class="scan-form" id="scan-form">
+      <input id="scan-ca-input" type="text" placeholder="Paste any Solana CA or ticker (SOL, WIF, BONK...)" autocomplete="off" />
+      <button type="submit" class="gloss-btn gloss-pink" style="padding:8px 16px;flex:0 0 auto">SCAN</button>
+    </form>
+    <div class="key-grid">
+      <button type="button" class="gloss-key gloss-pink" data-scan-preset="YUZUAI">$YUZUAI</button>
+      <button type="button" class="gloss-key" data-scan-preset="SOL">SOL</button>
+      <button type="button" class="gloss-key" data-scan-preset="WIF">WIF</button>
+      <button type="button" class="gloss-key" data-scan-preset="BONK">BONK</button>
+      <button type="button" class="gloss-key" data-scan-preset="POPCAT">POPCAT</button>
+    </div>
+    <div id="scan-result" class="scan-result">
+      <div class="scan-loading">ENTER ANY SOLANA CA TO RUN LIVE ON-CHAIN AUDIT</div>
     </div>
   </div>
 </div>

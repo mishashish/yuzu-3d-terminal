@@ -2781,6 +2781,31 @@ export class CharacterStage {
       }
     }
 
+    if (!inCinema && this._manualScanTimer > 0 && this.scanRing && this.scanParts) {
+      this._manualScanTimer = Math.max(0, this._manualScanTimer - dt);
+      const p = 1 - this._manualScanTimer / (this._manualScanDur || 2.4);
+      const y = 0.08 + Math.sin(p * Math.PI) * 1.56;
+      const fade = Math.min(1, p * 5, (1 - p) * 5);
+      this.scanRing.visible = true;
+      this.scanRing.position.set(0, y, 0);
+      this.scanParts.arcPink.rotation.z = this.t * 4.2;
+      this.scanParts.arcCyan.rotation.z = -this.t * 3.1;
+      this.scanRing.scale.set(1.04 + Math.sin(this.t * 14) * 0.04, 1, 1.04 + Math.sin(this.t * 14) * 0.04);
+      this.scanParts.core.material.color.setHex(p > 0.65 ? 0xb8ff65 : 0x72e7ff);
+      this.scanParts.core.material.opacity = 0.95 * fade;
+      this.scanParts.lime.material.opacity = 0.85 * fade;
+      this.scanParts.arcPink.material.opacity = 0.8 * fade;
+      this.scanParts.arcCyan.material.opacity = 0.72 * fade;
+      this.scanParts.disc.material.opacity = 0.16 * fade;
+      this.scanParts.curtain.material.opacity = 0.14 * fade;
+      this.scanParts.light.color.setHex(p > 0.65 ? 0xb8ff65 : 0x72e7ff);
+      this.scanParts.light.intensity = 3.4 * fade;
+      if (this._manualScanTimer <= 0) {
+        this.scanRing.visible = false;
+        this.scanParts.light.intensity = 0;
+      }
+    }
+
     if (!inCinema) this.controls.update();
     if (this.screenShake > 0) {
       this.screenShake = Math.max(0, this.screenShake - dt);
@@ -2812,8 +2837,8 @@ export class CharacterStage {
     }
   }
 
-  // === v2.0: LIVE PUMP REACTION FX, VIP AURAS & 3D SNAPSHOT ===
-  triggerPumpFX(label = '🚀 PUMP DETECTED! $YUZUAI SENDING!') {
+  // === v2.0: LIVE PUMP REACTION FX, VIP AURAS, LASER SCAN, AUDIO SYNC & 3D SNAPSHOT ===
+  triggerPumpFX(label = 'PUMP DETECTED // $YUZUAI LIVE') {
     this.excitement = 1.0;
     this.screenShake = Math.max(this.screenShake || 0, 0.24);
     this.params.sparkles = 1.0;
@@ -2841,6 +2866,32 @@ export class CharacterStage {
       }
     }, 60);
     this.opts.onReaction?.('happy', label, this.patCount);
+  }
+
+  triggerLaserScan(duration = 2.4) {
+    this._manualScanDur = duration;
+    this._manualScanTimer = duration;
+    this.excitement = Math.max(this.excitement, 0.55);
+  }
+
+  setAudioLevel(bass = 0, mid = 0) {
+    if (!this._audioLight) {
+      this._audioLight = new THREE.PointLight(0x72e7ff, 0, 7.0, 1.4);
+      this._audioLight.position.set(0, 1.25, 1.65);
+      this.scene.add(this._audioLight);
+    }
+    const lvl = clamp(bass * 1.15 + mid * 0.45, 0, 1.2);
+    this._audioLight.intensity = lvl * 4.4;
+    this._audioLight.color.setHex(bass > 0.52 ? 0xb8ff65 : 0x72e7ff);
+    if (this.heartAura && lvl > 0.04) {
+      this.heartAura.scale.setScalar(1 + lvl * 0.34);
+      this.heartAura.material.opacity = clamp(0.28 + lvl * 0.65, 0.25, 0.95);
+      this.heartAura.material.color.setHex(bass > 0.52 ? 0xb8ff65 : 0xff8bcb);
+    }
+    if (lvl > 0.08) {
+      this.params.sparkles = clamp(0.45 + lvl * 0.55, 0.45, 1.0);
+      this.excitement = Math.max(this.excitement, clamp(lvl * 0.72, 0, 0.95));
+    }
   }
 
   setVipAura(mode = 'normal') {
