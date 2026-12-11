@@ -49,7 +49,7 @@ export function initUI(stage) {
   $$('[data-tagline]').forEach((el) => (el.textContent = TOKEN.tagline));
   $$('[data-tax]').forEach((el) => (el.textContent = `${TOKEN.buyTax}% / ${TOKEN.sellTax}%`));
   document.title = `$${TOKEN.ticker}® // DIGITAL UNIVERSE 2026`;
-  $('#ca-value').textContent = hasCA() ? TOKEN.contractAddress : 'Launching soon — set CA in config.js';
+  $('#ca-value').textContent = hasCA() ? TOKEN.contractAddress : 'LAUNCHING SOON';
   if ($('#link-twitter')) $('#link-twitter').href = TOKEN.links.twitter;
   const tgLink = $('#link-telegram');
   if (tgLink && TOKEN.links.telegram && TOKEN.links.telegram.replace(/\/+$/, '') !== 'https://t.me') {
@@ -583,7 +583,7 @@ export function initUI(stage) {
         <li><b>LP Burned:</b> Liquidity pool tokens are permanently burned.</li>
         <li><b>Mint Authority Revoked:</b> No additional tokens can ever be minted.</li>
         <li><b>Freeze Authority Revoked:</b> Holder wallets can never be frozen.</li>
-        <li><b>Contract:</b> <code>${hasCA() ? TOKEN.contractAddress : 'Set contractAddress in src/config.js'}</code></li>
+        <li><b>Contract:</b> <code>${hasCA() ? TOKEN.contractAddress : 'Launching soon'}</code></li>
       </ul>`,
     tech: `
       <h3>04 // AI VOICE &amp; 3D VRM RIG</h3>
@@ -818,7 +818,7 @@ export function initUI(stage) {
       a.removeAttribute('target');
       a.addEventListener('click', (e) => {
         e.preventDefault();
-        toast('Set contractAddress in src/config.js to enable buy links ♡');
+        toast('$YUZU is launching soon — buy links go live at launch ♡');
       });
     }
   });

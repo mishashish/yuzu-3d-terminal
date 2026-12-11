@@ -21,13 +21,16 @@ let hud = null;
 
 const isMini = new URLSearchParams(window.location.search).get('mini') === '1';
 if (isMini) document.body.classList.add('mini-mode');
+const isPhone = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+if (isPhone && !isMini) document.body.classList.add('is-phone');
 
 const stage = new CharacterStage(document.getElementById('stage-fixed'), {
-  modelUrl: TOKEN.modelUrl,
+  modelUrl: (isMini || isPhone) && TOKEN.modelUrlLite ? TOKEN.modelUrlLite : TOKEN.modelUrl,
   isMini,
-  onProgress: (pct) => (loaderText.textContent = isMini ? `${pct}%` : `LOADING VRM MODEL… ${pct}%`),
+  onProgress: (pct) => (loaderText.textContent = isMini ? `${pct}%` : `LOADING 3D … ${pct}%`),
   onLoaded: () => {
     loader.classList.add('hidden');
+    setTimeout(() => (loader.style.display = 'none'), 600);
     if (isMini) {
       stage.setCameraPreset('mini');
       try { window.parent?.postMessage({ type: 'YUZU_MINI_READY' }, '*'); } catch { }

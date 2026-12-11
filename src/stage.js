@@ -209,11 +209,14 @@ export class CharacterStage {
     this._initEvents();
     this.cinema = null;
     this.screenShake = 0;
+    this.defaultModelUrl = opts.modelUrl;
     this.load(opts.modelUrl);
     this.renderer.setAnimationLoop(() => this._tick());
   }
 
   _initRenderer() {
+    this.isPhone = !this.isMini && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
+    // MSAA is cheap on tile-based mobile GPUs and keeps edges clean at 1.5x DPR
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMini ? 2 : 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -226,12 +229,20 @@ export class CharacterStage {
   _resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMini ? 2 : (w < 768 ? 1.25 : 1.5)));
+    // Phones: ignore the small height jitter from the browser URL bar showing/hiding while scrolling
+    if (this.isPhone && this._lastW === w && this._lastH && Math.abs(h - this._lastH) / this._lastH < 0.25) return;
+    this._lastW = w;
+    this._lastH = h;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMini ? 2 : (w < 768 ? 1.5 : 1.5)));
     this.renderer.setSize(w, h, false);
     if (this.camera) {
       this.camera.aspect = w / h;
-      // Keep crisp 26deg portrait lens in mini extension mode; widen only on tall phone screens on main site
-      this.camera.fov = this.isMini ? 26 : (w / h < 0.78 ? 38 : 28);
+      const portrait = !this.isMini && w / h < 0.78;
+      // Keep crisp 26deg portrait lens in mini extension mode; widen on tall phone screens on main site
+      this.camera.fov = this.isMini ? 26 : (portrait ? 40 : 28);
+      // Phones: shift the frame slightly so her head has breathing room below the header while staying above cards
+      if (portrait) this.camera.setViewOffset(w, h, 0, Math.round(h * 0.045), w, h);
+      else this.camera.clearViewOffset();
       this.camera.updateProjectionMatrix();
     }
   }
@@ -253,6 +264,10 @@ export class CharacterStage {
     this.controls.minPolarAngle = Math.PI * 0.28;
     this.controls.maxPolarAngle = Math.PI * 0.55;
     this.controls.update();
+    // Phones: let vertical swipes scroll the page (horizontal swipe still rotates her)
+    if (this.isPhone) {
+      this.renderer.domElement.style.touchAction = 'pan-y';
+    }
 
     if (this.isMini) {
       this.cameraOverride = {
@@ -1773,7 +1788,7 @@ export class CharacterStage {
 
   resetCustomModel() {
     this.outfitMode = 'full';
-    this.load('/models/darkness_shibu.vrm');
+    this.load(this.defaultModelUrl || '/models/darkness_shibu_hd.vrm');
   }
 
   // === AI-DRIVEN FULL BODY CONTROLLER (arms, head, torso, turn, legs, expression) ===

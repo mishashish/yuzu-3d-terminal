@@ -1726,3 +1726,252 @@ a {
     font-size: 11px;
   }
 }
+
+
+/* =====================================================================
+   PHONE OPTIMIZATION (≤ 760px): character-first first screen, compact HUD,
+   no expensive backdrop blur over WebGL, safe-area aware, 44px tap targets
+   ===================================================================== */
+@media (max-width: 760px) {
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Compact header (brand row + swipeable nav row) */
+  .hud-top {
+    padding: calc(8px + env(safe-area-inset-top)) 12px 0;
+    gap: 6px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(6, 6, 10, 0.94);
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-logo {
+    width: 26px;
+    height: 26px;
+  }
+
+  .brand-title {
+    font-size: 15px;
+  }
+
+  .btn-wallet {
+    padding: 8px 12px;
+    font-size: 9.5px;
+  }
+
+  .top-nav {
+    gap: 4px;
+    padding: 4px 0 2px;
+    margin: 0 -12px;
+    padding-left: 12px;
+    padding-right: 24px;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+    scroll-snap-type: x proximity;
+  }
+
+  .top-nav .nav-link {
+    font-size: 9.5px;
+    padding: 9px 8px;
+    scroll-snap-align: start;
+    flex: 0 0 auto;
+  }
+
+  /* Footer bar wastes space on phones */
+  .hud-bottom {
+    display: none;
+  }
+
+  /* Bands: single column, tighter rhythm */
+  .band {
+    min-height: auto;
+    padding: 94px 12px 28px;
+    gap: 12px;
+  }
+
+  .band+.band {
+    padding-top: 12px;
+  }
+
+  .band:last-child {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+
+  /* First screen = Yuzu herself; tap the empty area to pet her */
+  #band-1 .col-center-spacer {
+    order: -1;
+    height: calc(64svh - 94px);
+    min-height: 300px;
+  }
+
+  #band-1 .col-left {
+    order: 0;
+  }
+
+  #band-1 .col-right {
+    order: 1;
+  }
+
+  .col-center-spacer {
+    height: 34svh;
+  }
+
+  .col {
+    gap: 12px;
+  }
+
+  /* Solid glass instead of live blur (backdrop-filter over WebGL kills mobile FPS) */
+  .editorial-block,
+  .terminal-block {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: linear-gradient(160deg, rgba(30, 32, 42, 0.92) 0%, rgba(8, 9, 14, 0.95) 100%);
+    padding: 14px 13px;
+  }
+
+  .editorial-block:hover {
+    transform: none;
+  }
+
+  .hero-logo-wrap {
+    margin: 2px 0 6px;
+  }
+
+  .hero-logo {
+    width: 104px;
+    height: 104px;
+  }
+
+  .hero-lead {
+    font-size: 11px;
+    line-height: 1.55;
+  }
+
+  .ca-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  /* Comfortable thumb targets */
+  .gloss-key {
+    min-height: 36px;
+    padding: 8px 11px;
+  }
+
+  .gloss-btn {
+    min-height: 42px;
+  }
+
+  .chart-box {
+    height: 300px;
+    min-height: 0;
+  }
+
+  /* Chat: floating pill + bottom sheet */
+  .chat-fab {
+    right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    padding: 9px 14px;
+    font-size: 9.5px;
+  }
+
+  .chat-dock {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(10, 11, 16, 0.97);
+  }
+
+  .chat-log {
+    height: 34svh;
+  }
+
+  .chat-msg {
+    font-size: 12.5px;
+  }
+
+  /* 16px inputs stop iOS Safari from auto-zooming on focus */
+  .chat-form input,
+  .forge-label input,
+  input[type="text"] {
+    font-size: 16px;
+  }
+
+  .chat-send {
+    width: 44px;
+  }
+
+  .rig-hud {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+
+  .speech {
+    top: calc(96px + env(safe-area-inset-top));
+    max-width: 90vw;
+    white-space: normal;
+    text-align: center;
+  }
+
+  /* Modals become near-fullscreen sheets */
+  .docs-overlay {
+    padding: 8px;
+    align-items: flex-end;
+  }
+
+  .docs-modal {
+    max-height: calc(92svh - env(safe-area-inset-top));
+    padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 16px 16px 12px 12px;
+    backdrop-filter: none;
+  }
+
+  .docs-head h2 {
+    font-size: 19px;
+  }
+
+  .docs-body {
+    font-size: 12.5px;
+  }
+
+  .loader-logo {
+    width: 96px;
+    height: 96px;
+  }
+
+  .toast {
+    max-width: calc(100vw - 24px);
+    text-align: center;
+    bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Touch devices: drop hover-lift effects that stick after a tap */
+@media (hover: none) {
+
+  .editorial-block:hover,
+  .wallet-item:hover {
+    transform: none;
+  }
+}
+
+/* Respect reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}
