@@ -8,7 +8,7 @@ if (!document.querySelector('link[rel="icon"]')) {
   const link = document.createElement('link');
   link.rel = 'icon';
   link.type = 'image/png';
-  link.href = '/favicon.png?v=3';
+  link.href = '/favicon.png?v=6';
   document.head.appendChild(link);
 }
 if (!document.title) document.title = '$YUZU® // DIGITAL UNIVERSE 2026';

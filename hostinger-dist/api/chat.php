@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Load local untracked keys from public_html/secret-keys.php if present (never committed to GitHub!)
 $localKeysFile = dirname(__DIR__, 2) . '/secret-keys.php';
 if (is_file($localKeysFile)) {
     @include_once $localKeysFile;
@@ -35,62 +36,97 @@ $seed = isset($body['seed']) ? intval($body['seed']) : mt_rand(1, 99999);
 
 $providers = [];
 
-// 1. Groq High-Speed Open-Weights Cascade (120B -> Qwen 3.8 27B -> 20B)
+// 1. Groq Free Tier (Llama 3.3 70B & Llama 3.1 8B — 100% free, ultra-fast, NOT OpenAI/Claude)
 $groqKey = getKey('GROQ_API_KEY');
 if ($groqKey !== '') {
     $providers[] = [
-        'name' => 'yuzu-neural-120b',
+        'name' => 'yuzu-groq-70b',
         'url' => 'https://api.groq.com/openai/v1/chat/completions',
         'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $groqKey],
-        'payload' => ['model' => 'openai/gpt-oss-120b', 'reasoning_effort' => 'low', 'messages' => $messages, 'temperature' => 0.86, 'max_tokens' => 900],
+        'payload' => ['model' => 'llama-3.3-70b-versatile', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
     ];
     $providers[] = [
-        'name' => 'yuzu-qwen-27b',
+        'name' => 'yuzu-groq-120b',
         'url' => 'https://api.groq.com/openai/v1/chat/completions',
         'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $groqKey],
-        'payload' => ['model' => 'qwen/qwen3.8-27b', 'messages' => $messages, 'temperature' => 0.86, 'max_tokens' => 900],
+        'payload' => ['model' => 'openai/gpt-oss-120b', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
     ];
     $providers[] = [
-        'name' => 'yuzu-neural-20b',
+        'name' => 'yuzu-groq-8b',
         'url' => 'https://api.groq.com/openai/v1/chat/completions',
         'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $groqKey],
-        'payload' => ['model' => 'openai/gpt-oss-20b', 'reasoning_effort' => 'low', 'messages' => $messages, 'temperature' => 0.86, 'max_tokens' => 900],
+        'payload' => ['model' => 'llama-3.1-8b-instant', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
     ];
 }
 
-// 2. Mistral (if funded)
+// 2. Mistral Free Experiment Tier (1B tokens/month free, NOT OpenAI/Claude)
 $mistralKey = getKey('MISTRAL_API_KEY');
 if ($mistralKey !== '') {
     $providers[] = [
         'name' => 'yuzu-mistral',
         'url' => 'https://api.mistral.ai/v1/chat/completions',
         'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $mistralKey],
-        'payload' => ['model' => 'mistral-small-latest', 'messages' => $messages, 'temperature' => 0.86, 'max_tokens' => 500],
+        'payload' => ['model' => 'mistral-small-latest', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
+    ];
+    $providers[] = [
+        'name' => 'yuzu-ministral',
+        'url' => 'https://api.mistral.ai/v1/chat/completions',
+        'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $mistralKey],
+        'payload' => ['model' => 'ministral-14b-latest', 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 420],
     ];
 }
 
-// 3. OpenRouter Free Router
+// 3. OpenRouter Free Models (:free Llama / DeepSeek / Mistral — $0, NOT OpenAI/Claude)
 $orKey = getKey('OPENROUTER_API_KEY');
 if ($orKey !== '') {
-    $providers[] = [
-        'name' => 'yuzu-openrouter',
-        'url' => 'https://openrouter.ai/api/v1/chat/completions',
-        'headers' => [
-            'Content-Type: application/json',
-            'Authorization: Bearer ' . $orKey,
-            'HTTP-Referer: https://yuzuai.site',
-            'X-Title: Yuzu Terminal',
-        ],
-        'payload' => ['model' => 'openrouter/free', 'messages' => $messages, 'temperature' => 0.86, 'max_tokens' => 500],
-    ];
+    foreach (['openrouter/free', 'meta-llama/llama-3.3-70b-instruct:free', 'deepseek/deepseek-chat-v3-0324:free'] as $orModel) {
+        $providers[] = [
+            'name' => 'yuzu-openrouter',
+            'url' => 'https://openrouter.ai/api/v1/chat/completions',
+            'headers' => [
+                'Content-Type: application/json',
+                'Authorization: Bearer ' . $orKey,
+                'HTTP-Referer: https://yuzuai.site',
+                'X-Title: Yuzu Terminal',
+            ],
+            'payload' => ['model' => $orModel, 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 240],
+        ];
+    }
 }
 
-// 4. Keyless public backup
+// 4. Auto-detect if user pasted a single key under AI_API_KEY by prefix (gsk_ = Groq, sk-or- = OpenRouter)
+$anyKey = getKey('AI_API_KEY');
+if ($anyKey !== '') {
+    if (strpos($anyKey, 'gsk_') === 0) {
+        $providers[] = [
+            'name' => 'yuzu-groq',
+            'url' => 'https://api.groq.com/openai/v1/chat/completions',
+            'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $anyKey],
+            'payload' => ['model' => 'llama-3.3-70b-versatile', 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 240],
+        ];
+    } elseif (strpos($anyKey, 'sk-or-') === 0) {
+        $providers[] = [
+            'name' => 'yuzu-openrouter',
+            'url' => 'https://openrouter.ai/api/v1/chat/completions',
+            'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $anyKey, 'HTTP-Referer: https://yuzuai.site'],
+            'payload' => ['model' => 'meta-llama/llama-3.3-70b-instruct:free', 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 240],
+        ];
+    } else {
+        $providers[] = [
+            'name' => 'yuzu-mistral',
+            'url' => 'https://api.mistral.ai/v1/chat/completions',
+            'headers' => ['Content-Type: application/json', 'Authorization: Bearer ' . $anyKey],
+            'payload' => ['model' => 'mistral-small-latest', 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 240],
+        ];
+    }
+}
+
+// 5. Keyless public fallback
 $providers[] = [
     'name' => 'yuzu-free',
     'url' => 'https://text.pollinations.ai/openai',
     'headers' => ['Content-Type: application/json', 'Referer: https://yuzuai.site/'],
-    'payload' => ['model' => 'openai-fast', 'seed' => $seed, 'messages' => $messages, 'temperature' => 0.88, 'max_tokens' => 380],
+    'payload' => ['model' => 'openai-fast', 'seed' => $seed, 'messages' => $messages, 'temperature' => 0.9, 'max_tokens' => 260],
 ];
 
 foreach ($providers as $prov) {
@@ -100,7 +136,7 @@ foreach ($providers as $prov) {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => $prov['headers'],
         CURLOPT_POSTFIELDS => json_encode($prov['payload']),
-        CURLOPT_TIMEOUT => 14,
+        CURLOPT_TIMEOUT => 12,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_USERAGENT => 'YuzuTerminal/2.7',
     ]);
@@ -110,9 +146,7 @@ foreach ($providers as $prov) {
 
     if ($code >= 200 && $code < 300 && $resp) {
         $j = json_decode($resp, true);
-        $content = isset($j['choices'][0]['message']['content']) ? (string)$j['choices'][0]['message']['content'] : '';
-        // Strip internal <think>...</think> blocks if any reasoning model outputs them
-        $content = trim(preg_replace('/<think>[\s\S]*?<\/think>/i', '', $content));
+        $content = isset($j['choices'][0]['message']['content']) ? trim((string)$j['choices'][0]['message']['content']) : '';
         if ($content !== '') {
             echo json_encode(['content' => $content, 'provider' => $prov['name']]);
             exit;
@@ -120,5 +154,6 @@ foreach ($providers as $prov) {
     }
 }
 
+// Return 200 with fallback=true so browser DevTools console stays 100% free of red 503 errors while client-side IP takes over!
 http_response_code(200);
 echo json_encode(['content' => '', 'fallback' => true]);

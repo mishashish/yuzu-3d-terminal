@@ -97,8 +97,9 @@ a {
 }
 
 .loader-logo {
-  width: 210px;
-  height: auto;
+  width: 136px;
+  height: 136px;
+  object-fit: contain;
   filter: drop-shadow(0 0 22px rgba(114, 231, 255, 0.35));
 }
 
@@ -166,25 +167,26 @@ a {
 }
 
 .brand-logo {
-  height: 28px;
-  width: auto;
+  height: 30px;
+  width: 30px;
   object-fit: contain;
   filter: drop-shadow(0 0 10px rgba(255, 139, 203, 0.45));
 }
 
 .hero-logo-wrap {
-  margin: 6px 0 8px;
+  margin: 4px 0 8px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .hero-logo {
-  width: 100%;
-  max-width: 260px;
-  height: auto;
+  width: 148px;
+  max-width: 148px;
+  height: 148px;
+  object-fit: contain;
   display: block;
-  filter: drop-shadow(0 4px 18px rgba(114, 231, 255, 0.28));
+  filter: drop-shadow(0 4px 20px rgba(114, 231, 255, 0.32)) drop-shadow(0 0 12px rgba(255, 139, 203, 0.22));
 }
 
 .sr-only {
@@ -827,34 +829,6 @@ a {
   letter-spacing: .08em;
   color: var(--chrome);
   margin-bottom: 10px;
-}
-
-/* Viral OG Airdrop Hook Strip */
-.og-hook-strip {
-  padding: 9px 10px;
-  border-radius: 10px;
-  margin-bottom: 10px;
-  background: linear-gradient(135deg, rgba(255, 139, 203, 0.12), rgba(184, 255, 101, 0.08), rgba(21, 19, 28, 0.8));
-  border: 1px solid rgba(255, 139, 203, 0.35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-.og-hook-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.og-hook-top b {
-  font-size: 11px;
-  letter-spacing: .08em;
-}
-
-.og-hook-sub {
-  font-size: 9px;
-  line-height: 1.45;
-  color: rgba(217, 217, 232, 0.82);
 }
 
 .heart-beat-icon {
