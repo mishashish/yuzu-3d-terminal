@@ -407,6 +407,15 @@
     .touch-pad { padding: .25rem .45rem calc(.3rem + env(safe-area-inset-bottom, 0)); }
     .touch-pad button { min-height: 44px; font-size: .52rem; }
   }
+  @media (max-width: 680px) {
+    header.top { flex-wrap: wrap; justify-content: space-between; padding: 3px 6px 6px; gap: 3px; }
+    .logo-mark { width: 40px; height: 40px; }
+    .nav {
+      order: 1; flex: 0 0 100%; display: grid; gap: 3px;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr);
+    }
+    .nav button { min-width: 0; padding: 0; font-size: clamp(7px, 2.35vw, 9px); }
+  }
 </style>
 </head>
 <body>
