@@ -43,7 +43,7 @@
   .nav #token-toggle { color: var(--cyan); border-color: #287481; }
   .nav #token-toggle:hover, .nav #token-toggle[aria-expanded="true"] { background: var(--cyan); color: var(--ink); }
   #token-box {
-    position: fixed; inset: auto; margin: 0; width: min(292px, calc(100vw - 16px));
+    position: fixed; inset: auto; margin: 0; width: min(510px, calc(100vw - 16px));
     max-height: calc(100dvh - 16px); overflow: auto; padding: 10px;
     color: var(--cream); background: #101620; border: 1px solid var(--cyan);
     box-shadow: 4px 4px 0 #05080e, 0 12px 32px #0009;
@@ -53,6 +53,17 @@
   #token-box button[aria-pressed="true"] { border-color:var(--yellow); color:var(--yellow); background:#29251c; }
   #token-box small { font: bold 12px monospace; }
   #token-message { margin:10px 2px 2px; font: 13px/1.4 monospace; color:#c1cfdd; }
+  .signal-head,.signal-axis { display:flex; align-items:center; justify-content:space-between; font:bold 12px monospace; }
+  .signal-head { margin:4px 2px 12px; color:var(--cyan); letter-spacing:1px; }
+  .signal-head strong { color:var(--yellow); padding:4px 7px; background:#302914; }
+  .signal-axis { color:#93abc2; margin:6px 0 12px; font-size:11px; }
+  #signal-plot { display:block; width:100%; background:#080e19; border:1px solid #26394d; cursor:crosshair; touch-action:pan-y; }
+  .signal-controls { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:6px; }
+  #token-box .signal-controls button { flex-direction:column; justify-content:center; gap:7px; padding:6px 1px; min-height:54px; }
+  #token-box .signal-controls button small { font-size:11px; }
+  #token-message { min-height:1.4em; margin:4px 2px; }
+  @keyframes signal-reveal { from { clip-path:inset(0 100% 0 0) } to { clip-path:inset(0) } }
+  @media (prefers-reduced-motion:no-preference) { #signal-data.draw { animation:signal-reveal 1.15s ease-out; } }
   header.top {
     display: flex; align-items: center; gap: .55rem; flex-wrap: nowrap;
     padding: .35rem .75rem; background: #12151c;
@@ -441,10 +452,23 @@
     </div>
   </header>
   <aside id="token-box" popover="auto" aria-label="MNEO token information">
-    <button class="ghost" type="button" aria-pressed="true" data-message="Contract address not published.">CA <small>NOT SET</small></button>
-    <button class="ghost" type="button" aria-pressed="false" data-message="No USD price available.">MNEO/USD <small>&mdash;</small></button>
-    <button class="ghost" type="button" aria-pressed="false" data-message="No chart data available.">Chart <small>NO DATA</small></button>
-    <p id="token-message" role="status">Contract address not published.</p>
+    <div class="signal-head"><span>MNEO // CHART</span><strong>DEMO ONLY</strong></div>
+    <svg id="signal-plot" viewBox="0 0 480 212" role="img" aria-label="Illustrative signal, not market prices">
+      <defs>
+        <pattern id="signal-grid" width="48" height="35" patternUnits="userSpaceOnUse"><path d="M48 0H0V35" fill="none" stroke="#25374b"/></pattern>
+        <linearGradient id="signal-fill" x2="0" y2="1"><stop stop-color="#29e4e8" stop-opacity=".4"/><stop offset="1" stop-color="#234882" stop-opacity=".04"/></linearGradient>
+      </defs>
+      <rect width="480" height="212" fill="url(#signal-grid)"/>
+      <g id="signal-data"></g>
+      <g id="signal-guide" visibility="hidden"><path d="M0 -212V212M-480 0H480" stroke="#b1cfe7" stroke-dasharray="3 4"/><circle r="5" fill="#0b101b" stroke="#ffe15c" stroke-width="3"/></g>
+    </svg>
+    <div class="signal-axis"><span>01</span><span id="signal-label">SAMPLE SIGNAL</span><span>64</span></div>
+    <div class="signal-controls">
+      <button class="ghost" type="button" aria-pressed="false" data-message="Contract address not published.">CA <small>NOT SET</small></button>
+      <button class="ghost" type="button" aria-pressed="false" data-message="No USD price available.">MNEO/USD <small>&mdash;</small></button>
+      <button class="ghost" type="button" aria-pressed="true" data-message="Illustration only. No market data.">Chart <small>REPLAY</small></button>
+    </div>
+    <p id="token-message" role="status">Illustration only. No market data.</p>
   </aside>
 
   <main id="stage">
@@ -8764,6 +8788,41 @@ screen.addEventListener('touchcancel', e => {
 {
   const toggle = document.getElementById('token-toggle');
   const box = document.getElementById('token-box');
+  const plot = document.getElementById('signal-plot');
+  const trace = document.getElementById('signal-data');
+  const guide = document.getElementById('signal-guide');
+  const label = document.getElementById('signal-label');
+  // Fixed illustration in SVG coordinates, not a price feed.
+  const samples = [115,109,122,102,107,97,106,85,72,79,57,68,62,86,81,95,
+    89,115,104,129,141,126,134,117,119,98,110,86,93,70,77,57,
+    61,40,53,31,47,44,75,66,82,101,91,118,108,129,122,135,
+    146,132,138,111,119,104,81,89,63,78,69,92,85,106,96,109];
+  const xAt = i => 6 + i * 468 / (samples.length - 1);
+  const line = samples.map((y,i) => xAt(i) + ',' + y).join(' ');
+  const bars = samples.map((y,i) => {
+    const delta = y - (samples[i-1] || y);
+    const height = 4 + Math.abs(delta);
+    return '<rect x="' + (xAt(i)-2) + '" y="' + (205-height) + '" width="4" height="' + height + '" fill="' + (delta>0?'#e4549c':'#30cedb') + '"/>';
+  }).join('');
+  trace.innerHTML = '<polygon points="6,166 ' + line + ' 474,166" fill="url(#signal-fill)"/>' +
+    '<polyline points="' + line + '" fill="none" stroke="#48eef5" stroke-width="3" stroke-linejoin="round"/>' +
+    '<g opacity=".72">' + bars + '</g><circle cx="474" cy="109" r="4" fill="#ffe15c"/>';
+  function replaySignal() {
+    trace.classList.remove('draw');
+    plot.getBoundingClientRect();
+    trace.classList.add('draw');
+  }
+  plot.addEventListener('pointermove', e => {
+    const r = plot.getBoundingClientRect();
+    const i = Math.max(0, Math.min(63, Math.round(((e.clientX-r.left)*480/r.width-6)*63/468)));
+    guide.setAttribute('transform', 'translate(' + xAt(i) + ' ' + samples[i] + ')');
+    guide.setAttribute('visibility','visible');
+    label.textContent = 'SAMPLE ' + String(i+1).padStart(2,'0') + ' / 64';
+  });
+  plot.addEventListener('pointerleave', () => {
+    guide.setAttribute('visibility','hidden');
+    label.textContent = 'SAMPLE SIGNAL';
+  });
   function placeTokenBox() {
     if (!box.matches(':popover-open')) return;
     const rect = toggle.getBoundingClientRect();
@@ -8771,6 +8830,7 @@ screen.addEventListener('touchcancel', e => {
     box.style.top = Math.max(8, Math.min(rect.bottom + 8, innerHeight - box.offsetHeight - 8)) + 'px';
   }
   box.addEventListener('toggle', () => {
+    if (box.matches(':popover-open')) replaySignal();
     toggle.setAttribute('aria-expanded', String(box.matches(':popover-open')));
     placeTokenBox();
   });
@@ -8778,6 +8838,7 @@ screen.addEventListener('touchcancel', e => {
   box.addEventListener('click', e => {
     const selected = e.target.closest('button');
     if (!selected) return;
+    if (selected === box.querySelector('button:last-child')) replaySignal();
     box.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', String(btn === selected)));
     document.getElementById('token-message').textContent = selected.dataset.message;
     placeTokenBox();
