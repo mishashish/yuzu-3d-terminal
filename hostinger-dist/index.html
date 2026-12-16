@@ -3164,7 +3164,7 @@ function menuPick(i) {
   const m = MENU_ITEMS[i]; if (!m) return;
   sfx('tick');
   if (m.id === 'resume') UI.menu = false;
-  else if (m.id === 'save') { saveGame(); toast('Game saved.'); UI.menu = false; }
+  else if (m.id === 'save') { if (saveGame()) { toast('Game saved.'); UI.menu = false; } }
   else if (m.id === 'load') { if (loadGame()) { toast('Game loaded.'); UI.menu = false; } else toast('No saved game.'); }
   else if (m.id === 'sound') { AUD.muted = !AUD.muted; audioApplyMute(); }
   else if (m.id === 'help') { UI.help = true; }
@@ -8872,9 +8872,16 @@ screen.addEventListener('touchcancel', e => {
 }
 
 window.addEventListener('keydown', e => {
-  if (document.querySelector('#token-box:popover-open') || e.target.id === 'token-toggle' && ['Enter', ' ', 'Tab'].includes(e.key)) return;
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('#token-toggle[aria-expanded="true"]')) return;
+  if (document.querySelector('.panel.open')) {
+    if (e.key === 'Escape') mnemoShowPanel(null);
+    return;
+  }
+  if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select, [contenteditable="true"]')) return;
   audioInit();
   const k = e.key.toLowerCase();
+  if (k === 'tab' && (G.mode !== 'play' || e.shiftKey || overlayOpen())) return;
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].indexOf(k) >= 0) e.preventDefault();
   if (!keys[k]) onKey(k, e);
   keys[k] = true;
@@ -9166,7 +9173,16 @@ function savedGame() {
       s = localStorage.getItem(SAVE_KEY_LEGACY);
       if (s) { try { localStorage.setItem(SAVE_KEY, s); } catch (e2) { /* ignore */ } }
     }
-    return s ? JSON.parse(s) : null;
+    const data = s && JSON.parse(s);
+    if (!data || !Object.hasOwn(ROOMS, data.room) || !data.G ||
+        typeof data.G !== 'object' || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return null;
+    for (const field of ['inv', 'clues', 'deds']) {
+      const list = data.G[field];
+      if (list != null && (!Array.isArray(list) || list.some(id => typeof id !== 'string'))) return null;
+    }
+    if (data.visited != null && !Array.isArray(data.visited)) return null;
+    if (data.G.flags != null && (typeof data.G.flags !== 'object' || Array.isArray(data.G.flags))) return null;
+    return data;
   } catch (e) { return null; }
 }
 function loadGame() {
@@ -9176,7 +9192,7 @@ function loadGame() {
   for (const k in G.flags) if (/_t$/.test(k) && typeof G.flags[k] === 'number') G.flags[k] = tick;   // frame timers restart from the load
   G.inv = d.G.inv || []; G.clues = d.G.clues || []; G.deds = d.G.deds || []; G.goal = d.G.goal || ''; G.chapter = d.G.chapter || 1;
   if (d.G.caseTitle) G.caseTitle = d.G.caseTitle;
-  (d.visited || []).forEach(k => { if (ROOMS[k]) ROOMS[k].visited = true; });
+  (d.visited || []).forEach(k => { if (Object.hasOwn(ROOMS, k)) ROOMS[k].visited = true; });
   G.mode = 'play';
   enterRoom(d.room, d.x, d.y, d.dir);
   S.fade = 1; run([['fade', 'in', 0.5]]);
@@ -9276,7 +9292,8 @@ function mnemoLoadCapsule() {
   try { return JSON.parse(localStorage.getItem(MNEMO_CAP_KEY) || 'null'); } catch (e) { return null; }
 }
 function mnemoSaveCapsule(cap) {
-  try { localStorage.setItem(MNEMO_CAP_KEY, JSON.stringify(cap)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(MNEMO_CAP_KEY, JSON.stringify(cap)); return true; }
+  catch (e) { toast('Could not save capsule locally.'); return false; }
 }
 function mnemoEvmProviders() {
   const ethereum = window.ethereum;
@@ -9456,7 +9473,7 @@ function mnemoSealEndingCapsule(kind, extra) {
 }
 function mnemoMintCapsule() {
   const cap = mnemoBuildCapsule();
-  mnemoSaveCapsule(cap);
+  if (!mnemoSaveCapsule(cap)) return [];
   if (typeof setFlag === 'function') setFlag('local_capsule');
   if (typeof toast === 'function') toast('Capsule saved locally');
   mnemoRefreshPanels();
@@ -9832,6 +9849,7 @@ function mnemoShowPanel(id) {
     b.classList.toggle('active', p === (id || 'game') || (id && ['wallet', 'capsule', 'archive', 'settings'].indexOf(id) >= 0 && p === 'menu'));
   });
   if (!id || id === 'game') {
+    if (UI.note) closeNotebook();
     panels.forEach(p => {
       const el = document.getElementById('panel-' + p);
       if (el) el.classList.remove('open');
@@ -9881,7 +9899,9 @@ function mnemoShowPanel(id) {
     try {
       localStorage.removeItem(MNEMO_CAP_KEY);
       if (typeof SAVE_KEY !== 'undefined') localStorage.removeItem(SAVE_KEY);
-    } catch (e) { /* ignore */ }
+      localStorage.removeItem(SAVE_KEY_LEGACY);
+    } catch (e) { toast('Could not clear local save.'); return; }
+    if (G.mode === 'title') toTitle();
     mnemoRefreshPanels();
     if (typeof toast === 'function') toast('Local save cleared');
   });
