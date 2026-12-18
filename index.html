@@ -56,6 +56,8 @@
   .signal-head,.signal-axis { display:flex; align-items:center; justify-content:space-between; font:bold 12px monospace; }
   .signal-head { margin:4px 2px 12px; color:var(--cyan); letter-spacing:1px; }
   .signal-head strong { color:var(--yellow); padding:4px 7px; background:#302914; }
+  #market-chart[hidden], #market-status[hidden] { display:none; }
+  #market-status { padding:20px 8px; font:14px monospace; color:var(--cream); }
   #market-chart { display:block; width:100%; height:clamp(190px,44dvh,390px); border:1px solid #26394d; background:#101620; margin-bottom:8px; }
   .market-control { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:6px; font:bold 12px monospace; text-align:center; color:var(--cyan); border:1px solid #26394d; }
   .signal-controls { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:6px; }
@@ -476,12 +478,13 @@
     </div>
   </header>
   <aside id="token-box" popover="auto" aria-label="MNEO token information">
-    <div class="signal-head"><span>MNEO / ETH</span><strong>ROBINHOOD</strong></div>
-    <iframe id="market-chart" title="MNEO / ETH trading chart from DEX Screener"></iframe>
+    <div class="signal-head"><span>MNEO / SOL</span><strong>SOLANA</strong></div>
+    <p id="market-status" role="status">Checking Solana market...</p>
+    <iframe hidden id="market-chart" title="MNEO / SOL trading chart from DEX Screener"></iframe>
     <div class="signal-controls">
-      <button class="ghost" type="button" aria-pressed="false" id="token-ca" data-message="0x61afd199c523472944811626940720828aa36e96">Copy CA <small>0x61af&hellip;6e96</small></button>
+      <button class="ghost" type="button" aria-pressed="false" id="token-ca" data-message="CKzpfcV7XDTfkvbtwkcgBGgJdMgpaujdkED4cxgrpump">Copy CA <small>CKzp&hellip;pump</small></button>
       <output class="market-control">MNEO/USD <small id="market-price">&mdash;</small></output>
-      <a class="market-control" id="market-source" href="https://dexscreener.com/robinhood/0x72b3de5fa1857b7ec2ff9e6daf18368c9c0795d519af45d3b8f92faadbab4721" target="_blank" rel="noopener noreferrer">DEX Screener &#8599;</a>
+      <a class="market-control" id="market-source" href="https://pump.fun/coin/CKzpfcV7XDTfkvbtwkcgBGgJdMgpaujdkED4cxgrpump" target="_blank" rel="noopener noreferrer">Pump.fun &#8599;</a>
     </div>
     <p id="token-message" role="status"></p>
   </aside>
@@ -8804,7 +8807,8 @@ screen.addEventListener('touchcancel', e => {
   const toggle = document.getElementById('token-toggle');
   const box = document.getElementById('token-box');
   const chart = document.getElementById('market-chart');
-  const pairUrl = document.getElementById('market-source').href;
+  const mint = document.getElementById('token-ca').dataset.message;
+  const marketStatus = document.getElementById('market-status');
   const price = document.getElementById('market-price');
   let refreshTimer;
   let request;
@@ -8813,14 +8817,24 @@ screen.addEventListener('touchcancel', e => {
     const current = new AbortController();
     request = current;
     try {
-      const pairPath = new URL(pairUrl).pathname;
-      const response = await fetch('https://api.dexscreener.com/latest/dex/pairs' + pairPath, { signal: current.signal, cache: 'no-store' });
+      const response = await fetch('https://api.dexscreener.com/token-pairs/v1/solana/' + mint, { signal: current.signal, cache: 'no-store' });
       if (!response.ok) throw new Error('Price unavailable');
-      const { pair } = await response.json();
+      const pairs = await response.json();
+      if (current.signal.aborted) return;
+      const pair = pairs.filter(p => p.baseToken?.address === mint && p.quoteToken?.symbol === 'SOL')
+        .sort((a,b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0))[0];
+      if (!pair) throw new Error('No SOL pair');
+      const chartUrl = 'https://dexscreener.com/solana/' + encodeURIComponent(pair.pairAddress) + '?embed=1&theme=dark&chartOnly=1&interval=1';
+      if (chart.src !== chartUrl) chart.src = chartUrl;
+      marketStatus.hidden = true;
+      chart.hidden = false;
+      placeTokenBox();
       const value = Number(pair?.priceUsd);
       price.textContent = Number.isFinite(value) && value > 0 ? '$' + value.toLocaleString('en-US', { maximumSignificantDigits: 5 }) : 'Unavailable';
     } catch {
-      if (!current.signal.aborted) price.textContent = 'Unavailable';
+      if (current.signal.aborted) return;
+      price.textContent = 'Unavailable';
+      if (chart.hidden) marketStatus.textContent = 'Chart unavailable. Check Pump.fun or wait for the next refresh.';
     }
   }
   function placeTokenBox() {
@@ -8833,7 +8847,10 @@ screen.addEventListener('touchcancel', e => {
     clearInterval(refreshTimer);
     request?.abort();
     if (box.matches(':popover-open')) {
-      chart.src = pairUrl + '?embed=1&theme=dark&chartOnly=1&interval=1';
+      chart.hidden = true;
+      marketStatus.hidden = false;
+      marketStatus.textContent = 'Checking Solana market...';
+      price.textContent = '...';
       refreshPrice();
       refreshTimer = setInterval(refreshPrice, 30000);
     } else {
