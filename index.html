@@ -61,7 +61,7 @@
   .signal-controls { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:6px; }
   #token-box .signal-controls button { flex-direction:column; justify-content:center; gap:7px; padding:6px 1px; min-height:54px; }
   #token-box .signal-controls button small { font-size:11px; }
-  #token-message { min-height:1.4em; margin:4px 2px; }
+  #token-message { overflow-wrap:anywhere; user-select:text; min-height:1.4em; margin:4px 2px; }
   @keyframes signal-reveal { from { clip-path:inset(0 100% 0 0) } to { clip-path:inset(0) } }
   @media (prefers-reduced-motion:no-preference) { #signal-data.draw { animation:signal-reveal 1.15s ease-out; } }
   header.top {
@@ -466,7 +466,7 @@
     </nav>
     <div class="top-actions">
       <div class="community">
-        <a href="https://t.me/+Enwri_8xd5xjNzBi" target="_blank" rel="noopener noreferrer" aria-label="MNEO Telegram group" title="Telegram">
+        <a href="https://t.me/meon_gems" target="_blank" rel="noopener noreferrer" aria-label="MNEO Telegram group" title="Telegram">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 3.5 2.6 11c-1.3.5-1.3 1.3-.2 1.6l4.9 1.5 11.2-7.2c.5-.3.9-.1.5.3L10 15.4l-.3 4.5c.5 0 .7-.2 1-.5l2.4-2.3 5 3.7c1 .5 1.7.2 1.9-1l3.2-15c.3-1.5-.6-1.7-1.5-1.3Z"/></svg>
         </a>
         <a href="https://x.com/mnemo_gems" target="_blank" rel="noopener noreferrer" aria-label="MNEO on X" title="X (@mnemo_gems)">
@@ -490,7 +490,7 @@
     </svg>
     <div class="signal-axis"><span>01</span><span id="signal-label">SAMPLE SIGNAL</span><span>64</span></div>
     <div class="signal-controls">
-      <button class="ghost" type="button" aria-pressed="false" data-message="Contract address not published.">CA <small>NOT SET</small></button>
+      <button class="ghost" type="button" aria-pressed="false" id="token-ca" data-message="0x61afd199c523472944811626940720828aa36e96">Copy CA <small>0x61af&hellip;6e96</small></button>
       <button class="ghost" type="button" aria-pressed="false" data-message="No USD price available.">MNEO/USD <small>&mdash;</small></button>
       <button class="ghost" type="button" aria-pressed="true" data-message="Illustration only. No market data.">Chart <small>REPLAY</small></button>
     </div>
@@ -8861,12 +8861,21 @@ screen.addEventListener('touchcancel', e => {
     placeTokenBox();
   });
   window.addEventListener('resize', placeTokenBox);
-  box.addEventListener('click', e => {
+  box.addEventListener('click', async e => {
     const selected = e.target.closest('button');
     if (!selected) return;
     if (selected === box.querySelector('button:last-child')) replaySignal();
     box.querySelectorAll('button').forEach(btn => btn.setAttribute('aria-pressed', String(btn === selected)));
-    document.getElementById('token-message').textContent = selected.dataset.message;
+    const message = document.getElementById('token-message');
+    message.textContent = selected.dataset.message;
+    if (selected.id === 'token-ca') {
+      try {
+        await navigator.clipboard.writeText(selected.dataset.message);
+        if (selected.getAttribute('aria-pressed') === 'true') message.textContent = 'Copied: ' + selected.dataset.message;
+      } catch {
+        // The full address stays selectable when clipboard access is unavailable.
+      }
+    }
     placeTokenBox();
   });
 }
